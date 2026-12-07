@@ -1,0 +1,105 @@
+# Candado message format v1
+
+Every Falcon-protected action signs one fixed-size message. The program **rebuilds the message** from
+instruction data, accounts, the vault's current nonce and a built-in cluster hash. The client sends only the
+signature, never the message, so a signature can only authorise exactly what the program reconstructs.
+
+Source of truth: [`program/programs/candado/src/message.rs`](../program/programs/candado/src/message.rs).
+Machine-readable vectors: [`message-vectors.json`](message-vectors.json). The SDK must reproduce them byte for byte.
+
+## Layout (157 bytes)
+
+| Offset | Size | Field | Notes |
+| --- | --- | --- | --- |
+| 0 | 12 | domain tag | ASCII `Candado_V1` followed by two `0x00` bytes (hex `43616e6461646f5f5631 0000`) |
+| 12 | 32 | cluster genesis hash | raw bytes of the base58 genesis hash; stops cross-cluster replay |
+| 44 | 32 | program id | the Candado program |
+| 76 | 32 | vault | vault PDA address |
+| 108 | 1 | action | see table below |
+| 109 | 8 | nonce | u64 little-endian; must equal `vault.nonce`; incremented only after success |
+| 117 | 8 | expiry_slot | u64 little-endian; rejected when `current slot > expiry_slot` |
+| 125 | 32 | args_hash | `sha256( borsh_args || account_key_1 || account_key_2 || ... )` |
+
+`12 + 32 + 32 + 32 + 1 + 8 + 8 + 32 = 157`.
+
+> Note on the domain tag: `"Candado_V1\0"` is 11 bytes; the spec fixes the tag at 12 bytes (and the total at 157),
+> so the tag is zero-padded to 12 bytes. The two trailing NULs are part of the format.
+
+### Actions
+
+| Value | Name |
+| --- | --- |
+| 0 | INIT |
+| 1 | UPGRADE |
+| 2 | SET_PROGRAM_AUTHORITY |
+| 3 | MINT_TO |
+| 4 | SET_MINT_AUTHORITY |
+| 5 | TRANSFER_SOL |
+| 6 | TRANSFER_TOKEN |
+| 7 | ROTATE_FALCON |
+| 8 | ROTATE_OWNER |
+| 9 | INIT_RECOVERY |
+| 10 | CANCEL_RECOVERY |
+
+### args_hash
+
+`sha256` over the concatenation of (a) the action's canonical Borsh-encoded arguments and (b) the 32-byte key of
+**every account the instruction lists, in instruction order**. Binding the account list stops a valid signature
+being replayed against swapped accounts (for example a different destination).
+
+For INIT: no arguments; accounts are `[owner, vault]`. Other actions are defined as they are implemented.
+
+## Cluster genesis hash
+
+The program learns the genesis hash from a **hard-coded constant selected by a cargo feature** (`devnet`, the only
+supported cluster; building with no cluster feature is a compile error). Alternatives considered: passing the hash in
+and comparing (adds nothing, since the program cannot verify it), or storing it per vault (a creator could store the
+wrong cluster). A constant means a binary built for devnet can only ever accept devnet-signed messages.
+Devnet: `EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG`.
+
+## Check order (`verify_falcon`)
+
+1. `nonce == vault.nonce`, else `StaleNonce` (replays of an old signature land here)
+2. vault status fits the action (INIT needs Pending, everything else needs Active), else `AlreadyActive` / `NotActive`
+3. `clock.slot <= expiry_slot`, else `Expired`
+4. rebuild the message, verify the Falcon-512 signature against the vault's prepared key, else `BadFalconSignature`
+5. `vault.nonce += 1`
+
+## Signature encoding
+
+Compressed Falcon-512, header `0x39`, **zero-padded to exactly 666 bytes**. Signers (pqcrypto-falcon, falcon512-js)
+emit 648 to 662 bytes; the padding is required and is checked by the verifier.
+
+## Worked examples
+
+Shared inputs: genesis hash = `0x11`x32, program id = `0x22`x32, vault = `0x33`x32, owner = `0x44`x32.
+
+### Vector 1: INIT, nonce 0, expiry 1000
+
+```
+args_hash = sha256(owner || vault)
+          = 8c0dd7494fdf000151a850d34a888e1d974ee33abe80b5732779d71fe86278b7
+message   = 43616e6461646f5f56310000111111111111111111111111111111111111111111111111111111111111111122222222222222222222222222222222222222222222222222222222222222223333333333333333333333333333333333333333333333333333333333333333000000000000000000e8030000000000008c0dd7494fdf000151a850d34a888e1d974ee33abe80b5732779d71fe86278b7
+```
+
+Annotated:
+
+```
+43616e6461646f5f56310000                                          domain tag (12)
+1111111111111111111111111111111111111111111111111111111111111111  genesis hash
+2222222222222222222222222222222222222222222222222222222222222222  program id
+3333333333333333333333333333333333333333333333333333333333333333  vault
+00                                                                action INIT
+0000000000000000                                                  nonce 0
+e803000000000000                                                  expiry_slot 1000
+8c0dd7494fdf000151a850d34a888e1d974ee33abe80b5732779d71fe86278b7  args_hash
+```
+
+### Vector 2: TRANSFER_SOL, nonce 7, expiry 123456789
+
+Args are Borsh `u64` amount = 1,000,000 (`40420f0000000000`); accounts `[owner 0x44.., vault 0x33.., destination 0x55..]`.
+
+```
+args_hash = 52f6ca99e121758ac8863ad86eb50dd5f4357b1fdf4878c4fda4025e2ce3281c
+message   = 43616e6461646f5f5631000011111111111111111111111111111111111111111111111111111111111111112222222222222222222222222222222222222222222222222222222222222222333333333333333333333333333333333333333333333333333333333333333305070000000000000015cd5b070000000052f6ca99e121758ac8863ad86eb50dd5f4357b1fdf4878c4fda4025e2ce3281c
+```

@@ -1,16 +1,18 @@
 [package]
-name = "spike"
+name = "candado"
 version = "0.1.0"
-description = "Created with Anchor"
+description = "Quantum-safe dual-signature (Ed25519 + Falcon-512) vault for Solana authorities"
 edition.workspace = true
 rust-version.workspace = true
 
 [lib]
 crate-type = ["cdylib", "lib"]
-name = "spike"
+name = "candado"
 
 [features]
-default = []
+default = ["devnet"]
+# Cluster the program is built for; selects the hard-coded genesis hash in message.rs.
+devnet = []
 cpi = ["no-entrypoint"]
 no-entrypoint = []
 no-log-ix-name = []
@@ -19,11 +21,10 @@ anchor-debug = []
 custom-heap = []
 custom-panic = []
 
-
 [dependencies]
 anchor-lang = "1.2.2"
 solana-falcon512 = "0.2.1"
-
+solana-sha256-hasher = "3"
 
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_os, values("solana"))'] }
