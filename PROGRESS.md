@@ -25,6 +25,14 @@ Cut order if behind: Token-2022 extension scanning, treasury transfers, owner ro
 Never cut: onchain Falcon verify, "try without Falcon" rejection, recovery with delay, threat model, tests.
 
 ## Done
+- Prompt 8 rollout (2026-12-07):
+  - The hardened program is deployed to devnet: [tx 2HZTjE…](https://explorer.solana.com/tx/2HZTjELogtDpgnJKDz64AeXxPncQotMo9S5A2semy5Xr48mA18bMLbQnkyqgqEdkjUtr4ZKe9F8MXMdYhfV65aik?cluster=devnet). 464,200 B, sha256 `675cd615…8f03`; `solana program dump` is byte-identical. The program account was extended from 459,176 B; cost ~0.015 SOL.
+  - Before deploying: 68 LiteSVM + 9 host tests and SDK 44/44 + API 6/6 green on a fresh build.
+  - `scripts/integration-devnet.sh` passes end to end on it from a fresh wallet:
+    - vault `FFXJht7G…c1U5`, beacon `7NSqX1ro…dz4y`, mint `Ac87Wozg…FKet`;
+    - upgrade with payload digest: 343,434 CU / 1,166 B;
+    - init_recovery 319,290–329,469 CU; cancel 3,456 CU; complete 3,476 CU.
+- SDK published to npm as `@candado/sdk` 0.1.0 (org `candado`). Package README and LICENSE added. `prepublishOnly` builds and runs the tests.
 - Prompt 8 defensive review. The threat model records all instructions, trust assumptions, recovery trade-offs, findings and regression tests. Credits distinguish Blueshift’s onchain verifier, PQClean’s Rust test signer, and the Falcon reference WASM signer used by the SDK and browser. The landing page and threat model identify native upgrade-authority CPI and delayed recovery as Candado’s contribution. The Squads PDA owner path is documented as a composition option awaiting end-to-end validation. [Threat model](docs/THREAT_MODEL.md) · [Cryptography credits](CREDITS.md)
 - Prompt 8 hardening. Upgrade approvals include the full buffer payload digest. Recovery cancellation ends at the same deadline at which completion opens. Finalization moves the nonce forward, and effective key changes wait for pending recovery to resolve. Recovery validates deadlines and reserved owner addresses. The SDK rejects integers that would round or wrap before signing.
 - Prompt 8 verification. Offline SBF build, 68 LiteSVM tests, 9 program host tests, the exhaustive Falcon verifier fixture, 44 SDK tests, and 6 API tests passed. Program Clippy, strict TypeScript checks, and the app production build passed. The message checks cover 128 generated messages, all 40,035 one-byte alternatives to a signed fixture, and every pairwise swap across seven distinct account keys.
@@ -62,7 +70,6 @@ Never cut: onchain Falcon verify, "try without Falcon" rejection, recovery with 
 
 ## Next
 - Publish the revised Prompt 7 design and finish live browser verification of the failed-transaction receipt, treasury transfer and Falcon-only recovery. The revised production build is available locally with `pnpm build` and `pnpm --filter @candado/app preview`. [Earlier Vercel deployment](https://candado-two.vercel.app)
-- Prompt 8 rollout: the hardened binary and clients need a coordinated devnet release. The live program still accepts the earlier upgrade signing preimage. Update it before using the new SDK or app to sign an upgrade.
 - Prompt 9: README, launch post, and demo video. Wait for user confirmation before starting.
 
 ## Measured numbers (Prompt 8, local LiteSVM, 2026-12-07)

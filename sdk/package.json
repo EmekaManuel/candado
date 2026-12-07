@@ -3,7 +3,26 @@
   "version": "0.1.0",
   "description": "Candado: Ed25519 + Falcon-512 vaults for Solana authorities (devnet, unaudited)",
   "license": "MIT",
+  "keywords": [
+    "solana",
+    "post-quantum",
+    "falcon-512",
+    "falcon",
+    "upgrade-authority",
+    "multisig",
+    "security",
+    "pqc"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/EmekaManuel/candado.git",
+    "directory": "sdk"
+  },
   "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "sideEffects": false,
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
@@ -17,12 +36,19 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "src",
+    "README.md",
+    "LICENSE"
   ],
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "prepublishOnly": "pnpm build && pnpm test"
   },
   "dependencies": {
     "@noble/ciphers": "^2.0.0",
