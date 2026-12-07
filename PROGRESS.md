@@ -30,7 +30,7 @@ Never cut: onchain Falcon verify, "try without Falcon" rejection, recovery with 
   - `scripts/integration-devnet.sh` passed again on the new build (vault `FAqS5ip3…cvfm`, beacon `4YVt8t8x…yf6j`, mint `FT6pHg7r…xNF`). See Measured numbers (post-Prompt 8).
   - **Squads v4 owner, end to end on devnet:** `scripts/squads/squads-owner-e2e.ts` (2-of-3 multisig; create/activate via transaction buffers; register; threshold refusal `InvalidProposalStatus`; Squads-approved bad Falcon refused `BadFalconSignature`; upgrade v1 → v2; Falcon-only recovery cancelled by a Squads proposal). Summary: `docs/evidence/squads-owner-e2e-devnet.json`. No program change.
   - **Live web app verified in headless Chrome** (`scripts/browser/live-e2e.mjs`, throwaway Wallet Standard wallet against https://candado-two.vercel.app): connect, Falcon key, create + activate, test mint, lock, Try without Falcon (onchain `Custom(6000)`, tx `5Vyn5Cko…e1e4`), mint with both keys (213,562 CU), Falcon-only recovery, countdown ticking (01:00 → 00:57), owner cancel, restart, 60 s wait, complete. Screenshots in `docs/screenshots/live/`.
-  - Found while verifying: on one run the RPC reported the "Try without Falcon" transaction as confirmed with `BadFalconSignature`, but it never reached devnet history (`getSignatureStatuses` null; likely a dropped fork), and the app still said "Rejected onchain" with a dead explorer link. Fix (local, not deployed yet): the SDK polls history up to 6 s for failed transactions, and the app only says "onchain" once it has read the transaction back; otherwise it says "Rejected · BadFalconSignature (RPC status)".
+  - Found while verifying: on one run the RPC reported the "Try without Falcon" transaction as confirmed with `BadFalconSignature`, but it never reached devnet history (`getSignatureStatuses` null; likely a dropped fork), and the app still said "Rejected onchain" with a dead explorer link. Fix (deployed to https://candado-two.vercel.app on 2026-12-07): the SDK polls history up to 6 s for failed transactions, and the app only says "onchain" once it has read the transaction back; otherwise it says "Rejected · BadFalconSignature (RPC status)".
 - Prompt 8 rollout (2026-12-07):
   - The hardened program is deployed to devnet: [tx 2HZTjE…](https://explorer.solana.com/tx/2HZTjELogtDpgnJKDz64AeXxPncQotMo9S5A2semy5Xr48mA18bMLbQnkyqgqEdkjUtr4ZKe9F8MXMdYhfV65aik?cluster=devnet). 464,200 B, sha256 `675cd615…8f03`; `solana program dump` is byte-identical. The program account was extended from 459,176 B; cost ~0.015 SOL.
   - Before deploying: 68 LiteSVM + 9 host tests and SDK 44/44 + API 6/6 green on a fresh build.
@@ -75,7 +75,7 @@ Never cut: onchain Falcon verify, "try without Falcon" rejection, recovery with 
 - Prompt 0 scaffold (repo layout, .gitignore, .env.example files, LICENSE, CREDITS.md).
 
 ## Next
-- Redeploy the web app with the receipt-labelling fix, then rerun `scripts/browser/live-e2e.mjs` (treasury transfer and beacon upgrade in the browser are still unverified live).
+- Rerun `scripts/browser/live-e2e.mjs` against the redeployed app, and extend it to the treasury transfer and beacon upgrade (still unverified live in the browser).
 - Tighten SDK `COMPUTE_UNITS` to the new measurements (currently 415–460k, sized for the ~330k build) after a devnet run that exercises every action.
 - One outside team: scan/lock feedback (kit in `docs/OUTREACH.md`).
 - Prompt 9: README, launch post, and demo video. Wait for user confirmation before starting.
