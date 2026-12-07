@@ -237,7 +237,7 @@ export function App() {
       {page === "recover" && <RecoverScreen />}
       {page === "vault" && <VaultScreen />}
       <footer className="app-footer">
-        <span className="cd-muted">Candado · Solana devnet</span>
+        <span className="cd-muted">Candado · Solana devnet · <a className="cd-link" href="https://www.npmjs.com/package/@candado/sdk" target="_blank" rel="noreferrer">SDK on npm</a></span>
         <button type="button" className="app-text-btn" onClick={() => setTheme(theme === "dark" ? "light" : "dark")}>{theme === "dark" ? "Light theme" : "Dark theme"}</button>
       </footer>
     </main>

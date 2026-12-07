@@ -14,12 +14,14 @@ const mintProof = "https://explorer.solana.com/tx/41DHS5m2Zs8DVqamFAQK53wTqbSnAT
 const projectUrl = import.meta.env.VITE_PROJECT_REPO_URL?.trim().replace(/\/$/, "");
 const github = projectUrl && /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+$/.test(projectUrl) ? projectUrl : undefined;
 
+const npmUrl = "https://www.npmjs.com/package/@candado/sdk";
 const nav = [["Product", "#problem"], ["How it works", "#how"], ["Security", "#security"], ["Developers", "#developers"], ["Docs", "#docs"]];
 const proofRows = [
   { scheme: "Ed25519", detail: "Vault owner’s wallet", state: "verified" },
   { scheme: "Falcon-512", detail: "Checked by the Candado program", state: "verified" },
 ] as const;
 const sdkCode = [
+  '// npm i @candado/sdk',
   'import { lockProgram, upgradeProgram } from "@candado/sdk";',
   '',
   '// Move the authority and register it in an active vault.',
@@ -55,7 +57,7 @@ function SiteHeader() {
 function SiteFooter() {
   const columns = [
     ["Product", [["Scan", appPath("scan")], ["Lock", appPath("lock")], ["Use", appPath("use")], ["Recover", appPath("recover")]]],
-    ["Developers", [["Docs", "#docs"], ["TypeScript SDK", "#developers"], ["CLI", "#cli"], ["Message format", messageFormat], ["Program on devnet", program]]],
+    ["Developers", [["Docs", "#docs"], ["TypeScript SDK (npm)", npmUrl], ["CLI", "#cli"], ["Message format", messageFormat], ["Program on devnet", program]]],
     ["Security", [["Threat model", threatModel], ["Cryptography", "#security"], ["Audit status", "#faq"]]],
     ["Project", [...(github ? [["GitHub repository", github], ["Releases", github + "/releases"]] : []), ["Quantum Solana hackathon", "#product"], ["Credits", credits]]],
   ] as const;
@@ -192,8 +194,9 @@ export default function Landing() {
       <CodeBlock filename="lock.ts" code={sdkCode} />
       <div><SectionHead label="07 / Developers" title="Lock a program" emphasis="in a few lines." />
         {bullets(["TypeScript SDK for Node and browsers", "CLI commands for scan, lock, upgrade and recover", "Byte-for-byte message specification and test vectors", "MIT-licensed Anchor program deployed to devnet"])}
-        <div className="site-links" id="docs">{import.meta.env.PROD && <a className="cd-btn cd-btn-primary cd-btn-lg site-btn" href="/candado-sdk-0.1.0.tgz" download>Download TypeScript SDK</a>}<ActionLink href={scannerDocs} variant="secondary">Read scanner docs</ActionLink><a className="cd-link cd-body-sm" href={messageFormat}>Message format <Icon name="external" size={13} /></a>{github && <ActionLink href={github} variant="secondary" icon="github">View on GitHub</ActionLink>}</div>
-        <p id="cli" className="cd-body-sm cd-muted site-source">From the repository, build with <code>pnpm build</code> and run <code>node cli/dist/index.js --help</code>.</p>
+        <div className="site-links" id="docs"><a className="cd-btn cd-btn-primary cd-btn-lg site-btn" href={npmUrl} target="_blank" rel="noreferrer"><Icon name="code" size={15} />Install from npm<Icon name="external" size={13} /></a><ActionLink href={scannerDocs} variant="secondary">Read scanner docs</ActionLink><a className="cd-link cd-body-sm" href={messageFormat}>Message format <Icon name="external" size={13} /></a>{github && <ActionLink href={github} variant="secondary" icon="github">View on GitHub</ActionLink>}</div>
+        <p className="cd-body-sm cd-muted site-source"><code>npm i @candado/sdk</code></p>
+        <p id="cli" className="cd-body-sm cd-muted site-source">For the CLI, from the repository, build with <code>pnpm build</code> and run <code>node cli/dist/index.js --help</code>.</p>
       </div>
     </div></Section>
     <Section id="faq"><SectionHead label="08 / FAQ" title="Questions, answered plainly." />
