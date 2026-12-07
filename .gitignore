@@ -1,0 +1,22 @@
+# keys and secrets
+*.json.key
+*-keypair.json
+id.json
+*.keypair
+*.falcon
+*.falcon.json
+falcon-*.json
+falcon-keys/
+.env
+.env.*
+!.env.example
+# build output
+target/
+node_modules/
+dist/
+build/
+.anchor/
+test-ledger/
+.vercel/
+*.so
+.DS_Store
