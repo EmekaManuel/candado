@@ -1,0 +1,16 @@
+<!-- @dsCard group="Data" height=192 -->
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>KeyFingerprint — preview</title></head>
+<body>
+<div id="root" class="cd-stage"></div>
+<script>
+  var C = window.Candado, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(
+    h(React.Fragment, null,
+      h(C.KeyFingerprint, { label: 'Owner', scheme: 'Ed25519', value: '9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin' }),
+      h(C.KeyFingerprint, { label: 'Falcon key fingerprint', scheme: 'Falcon-512', value: '4f9a1be07c3d58e2a6b9f0d4e81c7a3b2d6f5e9c0a8b7d1e3f4a6c9b2e5d0c21e' }))
+  );
+</script>
+</body>
+</html>

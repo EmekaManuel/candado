@@ -74,6 +74,7 @@ fn full_recovery_after_delay() {
     let s = send(&mut e.svm, &anyone, complete_ix(e.vault, &anyone.pubkey())).expect("complete after eta");
     println!("complete_recovery: CU={} tx_size={}", s.cu, s.size);
     assert_eq!(vault_owner(&e), new_owner.pubkey());
+    assert_eq!(vault_status_nonce(&e).1, 3, "completion retires the previous authorization nonce");
     // pending cleared: completing again fails
     assert_err(send(&mut e.svm, &relayer, complete_ix(e.vault, &relayer.pubkey())), "NoPendingRecovery");
 }
@@ -87,6 +88,9 @@ fn complete_before_eta_fails() {
     advance_clock(&mut e.svm, DELAY - 1);
     assert_err(send(&mut e.svm, &anyone, complete_ix(e.vault, &anyone.pubkey())), "RecoveryNotReady");
     advance_clock(&mut e.svm, 1);
+    let owner = e.owner.insecure_clone();
+    assert_err(send(&mut e.svm, &owner, cancel_ix(e.vault, &owner.pubkey())), "RecoveryWindowClosed");
+    assert_eq!(vault_status_nonce(&e).1, 2, "failed cancellation leaves the nonce unchanged");
     send(&mut e.svm, &anyone, complete_ix(e.vault, &anyone.pubkey())).expect("exactly at eta");
 }
 
@@ -99,8 +103,10 @@ fn owner_cancels_recovery() {
     let mallory = funded(&mut e);
     assert_err(send(&mut e.svm, &mallory, cancel_ix(e.vault, &mallory.pubkey())), "NotOwner");
     let owner = e.owner.insecure_clone();
+    advance_clock(&mut e.svm, DELAY - 1);
     let s = send(&mut e.svm, &owner, cancel_ix(e.vault, &owner.pubkey())).expect("owner cancels");
     println!("cancel_recovery: CU={} tx_size={}", s.cu, s.size);
+    assert_eq!(vault_status_nonce(&e).1, 3, "cancellation retires the previous authorization nonce");
     advance_clock(&mut e.svm, DELAY * 2);
     let anyone = funded(&mut e);
     assert_err(send(&mut e.svm, &anyone, complete_ix(e.vault, &anyone.pubkey())), "NoPendingRecovery");
@@ -156,9 +162,9 @@ fn after_recovery_new_owner_acts_and_old_owner_cannot() {
 
     let old = e.owner.insecure_clone();
     let key = std::mem::replace(&mut e.key, FalconKey::new());
-    assert_err(transfer_sol(&mut e, &old, &key, 2), "NotOwner");
-    transfer_sol(&mut e, &new_owner, &key, 2).expect("new owner + same Falcon key");
-    assert_eq!(vault_status_nonce(&e).1, 3);
+    assert_err(transfer_sol(&mut e, &old, &key, 3), "NotOwner");
+    transfer_sol(&mut e, &new_owner, &key, 3).expect("new owner + same Falcon key");
+    assert_eq!(vault_status_nonce(&e).1, 4);
 }
 
 #[test]
@@ -216,6 +222,33 @@ fn rotate_ix(owner: Address, vault: Address, name: &str, nonce: u64, sig: &[u8])
         AccountMeta::new(owner, true), AccountMeta::new(vault, false), AccountMeta::new(staged_pda(&vault), false)])
 }
 fn vault_falcon_hash(e: &Env) -> Vec<u8> { e.svm.get_account(&e.vault).unwrap().data[8 + 32 + 1024..8 + 32 + 1024 + 32].to_vec() }
+
+#[test]
+fn key_changes_wait_for_recovery_resolution() {
+    let mut e = active_env();
+    let owner = e.owner.insecure_clone();
+    let replacement = FalconKey::new();
+    let new_owner = Keypair::new();
+    send(&mut e.svm, &owner, stage_ix(owner.pubkey(), e.vault, &replacement.pk)).unwrap();
+    let approval = sign_with(&e.key, &e.vault, ROTATE_FALCON, 1, &rotation_args(&replacement.pk, 0), &rotation_keys(&e));
+    send(&mut e.svm, &owner, rotate_ix(owner.pubkey(), e.vault, "rotate_falcon_key", 1, &approval)).unwrap();
+
+    let relayer = funded(&mut e);
+    let start = recovery_sig(&e, &e.key, &new_owner.pubkey(), 2);
+    send(&mut e.svm, &relayer, init_recovery_ix(e.vault, &relayer.pubkey(), &new_owner.pubkey(), 2, &start)).unwrap();
+    let owner_keys = [owner.pubkey(), e.vault];
+    let rotate_sig = sign_with(&e.key, &e.vault, ROTATE_OWNER, 3, new_owner.pubkey().as_ref(), &owner_keys);
+    let rotate = falcon_ix("rotate_owner", new_owner.pubkey().as_ref(), 3, &rotate_sig, vec![
+        AccountMeta::new_readonly(owner.pubkey(), true), AccountMeta::new(e.vault, false),
+    ]);
+    let possession = sign_with(&replacement, &e.vault, ROTATE_FALCON, 3, &rotation_args(&replacement.pk, 1), &rotation_keys(&e));
+    let activate = rotate_ix(owner.pubkey(), e.vault, "activate_rotated_key", 3, &possession);
+    assert_err(send(&mut e.svm, &owner, rotate), "RecoveryAlreadyPending");
+    assert_err(send(&mut e.svm, &owner, activate), "RecoveryAlreadyPending");
+    assert_eq!(vault_owner(&e), owner.pubkey());
+    assert_eq!(vault_falcon_hash(&e), sha(&[&e.key.pk]).to_vec());
+    assert_eq!(vault_status_nonce(&e).1, 3);
+}
 
 #[test]
 fn falcon_key_rotation_end_to_end_and_old_key_rejected() {

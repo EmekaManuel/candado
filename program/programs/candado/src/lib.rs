@@ -45,6 +45,7 @@ pub mod candado {
             recovery_delay_secs >= min,
             CandadoError::RecoveryDelayTooShort
         );
+        recovery::recovery_deadline(Clock::get()?.unix_timestamp, recovery_delay_secs)?;
         // Vec (heap) instead of [u8; 897]: a by-value array blows the 4 KiB SBF stack frame.
         require!(
             falcon_pubkey.len() == FALCON_512_PUBKEY_LEN,

@@ -1,8 +1,9 @@
 # Credits
 
-Candado does not implement Falcon itself. It depends on:
+Candado uses existing Falcon-512 implementations and cross-checks both signers against the verifier.
 
-- **solana_falcon512** (Blueshift, MIT). Onchain Falcon-512 verification. **Unaudited.**
-- **PQClean** (various permissive licenses) and **pqcrypto-falcon** (MIT/Apache-2.0). Falcon-512 signing and key generation (Rust via pqcrypto-falcon, JS via PQClean WASM).
+- **Blueshift’s `solana_falcon512`** verifies signatures onchain. The MIT-licensed verifier is unaudited. [Verifier source](https://github.com/blueshift-gg/solana-falcon512)
+- **PQClean** supplies the Rust test and fixture signer through `pqcrypto-falcon`. [PQClean](https://github.com/PQClean/PQClean) · [Rust wrapper](https://crates.io/crates/pqcrypto-falcon)
+- **`falcon512-js`** builds the Falcon reference C implementation into WebAssembly for the browser and TypeScript SDK. [Falcon reference implementation](https://falcon-sign.info/) · [JavaScript package](https://www.npmjs.com/package/falcon512-js)
 
-Candado inherits the risk of these unaudited components. See README and docs/THREAT_MODEL.md.
+Candado supplies the authorization policy, the upgradeable-loader CPI, and the delayed recovery flow. A two-signature approval is an established pattern. The project applies it directly to Solana protocol authorities, including those held by a single key today. [Threat model](docs/THREAT_MODEL.md)

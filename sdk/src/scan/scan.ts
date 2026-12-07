@@ -50,7 +50,12 @@ export interface ScanReport {
   details: Record<string, string | number | boolean | string[]>;
 }
 
-export interface ScanOptions { resolve?: ResolveLimits; maxWalletAssets?: number }
+export interface ScanOptions {
+  resolve?: ResolveLimits;
+  maxWalletAssets?: number;
+  /** Candidate vault addresses still checked against the live account and signer PDA. */
+  knownVaults?: string[];
+}
 
 const T = TOKEN_PROGRAM_ID.toBase58(), T22 = TOKEN_2022_PROGRAM_ID.toBase58(), LOADER = BPF_LOADER_UPGRADEABLE.toBase58();
 const VAULT_DISC = toHex(accountDiscriminator("Vault"));
@@ -65,7 +70,7 @@ export function isValidAddress(s: string): boolean {
 
 export async function scan(src: ScanSource, address: string, opts: ScanOptions = {}): Promise<ScanReport> {
   if (!isValidAddress(address)) throw new Error(`not a valid Solana address: ${address}`);
-  const ctx = new Ctx(src, opts.resolve ?? DEFAULT_RESOLVE_LIMITS);
+  const ctx = new Ctx(src, opts.resolve ?? DEFAULT_RESOLVE_LIMITS, opts.knownVaults ?? []);
   const head = await src.getAccount(address, { offset: 0, length: 0 });
 
   if (head && (head.owner === T || head.owner === T22)) {
@@ -113,10 +118,10 @@ export async function scan(src: ScanSource, address: string, opts: ScanOptions =
 
 class Ctx {
   private cache = new Map<string, Promise<Controller>>();
-  constructor(readonly src: ScanSource, readonly limits: ResolveLimits) {}
+  constructor(readonly src: ScanSource, readonly limits: ResolveLimits, readonly knownVaults: string[]) {}
   controller(authority: string | null, hints: string[]): Promise<Controller> {
     const k = authority ?? "";
-    if (!this.cache.has(k)) this.cache.set(k, resolveController(this.src, authority, hints, this.limits));
+    if (!this.cache.has(k)) this.cache.set(k, resolveController(this.src, authority, hints, this.limits, this.knownVaults));
     return this.cache.get(k)!;
   }
   async item(role: string, can: string, critical: boolean, asset: string, assetKind: "program" | "mint", r: Role, authority: string | null, hints: string[] = []): Promise<AuthorityItem> {

@@ -1,0 +1,17 @@
+<!-- @dsCard group="Brand" height=96 -->
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Logo — preview</title></head>
+<body>
+<div id="root" class="cd-stage-row"></div>
+<script>
+  var C = window.Candado, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(
+    h(React.Fragment, null,
+      h(C.Logo, { size: 24 }),
+      h(C.Logo, { size: 40 }),
+      h(C.Logo, { size: 32, wordmark: false }))
+  );
+</script>
+</body>
+</html>

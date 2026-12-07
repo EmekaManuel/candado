@@ -13,7 +13,7 @@ export function keypairWallet(kp: Keypair): Wallet {
 export const LEGACY_TX_LIMIT = 1232;
 
 export class CandadoTxError extends Error {
-  constructor(message: string, readonly logs: string[], readonly errorName?: string) { super(message); this.name = "CandadoTxError"; }
+  constructor(message: string, readonly logs: string[], readonly errorName?: string, readonly receipt?: SentTx) { super(message); this.name = "CandadoTxError"; }
 }
 
 /** "Error Code: BadFalconSignature" from Anchor logs, or custom error 0x1770+n. */
@@ -56,26 +56,41 @@ async function build(connection: Connection, wallet: Wallet, ixs: TransactionIns
 }
 
 /** Sign, send and confirm one transaction. Throws CandadoTxError with the decoded program error. */
-export async function sendTx(connection: Connection, wallet: Wallet, ixs: TransactionInstruction[], extraSigners: Signer[] = []): Promise<SentTx> {
+export async function sendTx(connection: Connection, wallet: Wallet, ixs: TransactionInstruction[], extraSigners: Signer[] = [], options: { skipPreflight?: boolean } = {}): Promise<SentTx> {
   await assertDevnet(connection);
   const { raw, blockhash, lastValidBlockHeight } = await build(connection, wallet, ixs, extraSigners);
   let signature: string;
   try {
-    signature = await connection.sendRawTransaction(raw, { preflightCommitment: "confirmed", maxRetries: 5 });
+    signature = await connection.sendRawTransaction(raw, { preflightCommitment: "confirmed", maxRetries: 5, skipPreflight: options.skipPreflight });
   } catch (e) {
     const logs = e instanceof SendTransactionError ? (await e.getLogs(connection).catch(() => [])) ?? [] : [];
     const name = candadoErrorName(logs, e);
     throw new CandadoTxError(name ? `transaction rejected: ${name}` : String((e as Error).message ?? e), logs, name);
   }
-  const res = await connection.confirmTransaction({ signature, blockhash, lastValidBlockHeight }, "confirmed");
-  if (res.value.err) {
-    const t = await connection.getTransaction(signature, { commitment: "confirmed", maxSupportedTransactionVersion: 0 });
-    const logs = t?.meta?.logMessages ?? [];
-    const name = candadoErrorName(logs, res.value.err);
-    throw new CandadoTxError(`transaction failed: ${name ?? JSON.stringify(res.value.err)}`, logs, name);
+  let confirmedError: unknown;
+  let confirmationFailure: unknown;
+  try {
+    confirmedError = (await connection.confirmTransaction({ signature, blockhash, lastValidBlockHeight }, "confirmed")).value.err;
+  } catch (error) {
+    // web3.js can reject with the raw TransactionError when its status poll observes a failed transaction.
+    if (error && typeof error === "object" && "InstructionError" in error) confirmedError = error;
+    else confirmationFailure = error;
   }
-  const t = await connection.getTransaction(signature, { commitment: "confirmed", maxSupportedTransactionVersion: 0 }).catch(() => null);
-  return { signature, size: raw.length, computeUnits: t?.meta?.computeUnitsConsumed ?? undefined, logs: t?.meta?.logMessages ?? undefined };
+  const readTransaction = () => connection.getTransaction(signature, { commitment: "confirmed", maxSupportedTransactionVersion: 0 }).catch(() => null);
+  let t = await readTransaction();
+  if (!t && confirmedError) {
+    await new Promise(resolve => setTimeout(resolve, 400));
+    t = await readTransaction();
+  }
+  const receipt = { signature, size: raw.length, computeUnits: t?.meta?.computeUnitsConsumed ?? undefined, logs: t?.meta?.logMessages ?? undefined };
+  const transactionError = t?.meta?.err ?? confirmedError;
+  if (transactionError) {
+    const logs = receipt.logs ?? [];
+    const name = candadoErrorName(logs, transactionError);
+    throw new CandadoTxError(`transaction failed: ${name ?? JSON.stringify(transactionError)}`, logs, name, receipt);
+  }
+  if (confirmationFailure && !t?.meta) throw confirmationFailure;
+  return receipt;
 }
 
 export interface Simulated { ok: boolean; errorName?: string; logs: string[]; computeUnits?: number; size: number }

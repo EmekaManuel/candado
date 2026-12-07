@@ -1,0 +1,44 @@
+<!-- @dsCard group="Screens" height=925 -->
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>UseScreen — preview</title></head>
+<body>
+<div id="root"></div>
+<script>
+  var C = window.Candado, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(
+    h(C.AppShell, { active: 'use', crumbs: ['Use', 'beacon-vault'] },
+      h('div', { className: 'cd-page-head' },
+        h('span', { className: 'cd-eyebrow' }, '03 / Use'),
+        h('h1', null, 'Upgrade beacon with both keys'),
+        h(C.StepNav, { current: 2 })),
+      h('div', { className: 'cd-seg', role: 'tablist' },
+        h('button', { className: 'on' }, h(C.Icon, { name: 'upload', size: 14 }), 'Upgrade program'),
+        h('button', null, h(C.Icon, { name: 'coins', size: 14 }), 'Mint tokens'),
+        h('button', null, h(C.Icon, { name: 'arrowRight', size: 14 }), 'Transfer')),
+      h('div', { className: 'cd-cols' },
+        h('div', { style: { display: 'flex', flexDirection: 'column', gap: 16 } },
+          h('div', { className: 'cd-panel' },
+            h('div', { className: 'cd-inputs' },
+              h('label', { className: 'cd-in' }, h('span', { className: 'cd-label' }, 'Program'), h('div', null, 'beacon · 7Hc2…BvCy')),
+              h('label', { className: 'cd-in' }, h('span', { className: 'cd-label' }, 'New code (buffer)'), h('div', null, 'Bf4k…Wq9e · beacon v2 · 18.2 KB')),
+              h('label', { className: 'cd-in' }, h('span', { className: 'cd-label' }, 'Expires'), h('div', null, 'in 150 slots (≈ 60 s)'))),
+            h('div', { className: 'cd-row' }, h(C.Button, { icon: 'upload' }, 'Upgrade with both keys'), h(C.Button, { variant: 'danger', icon: 'x' }, 'Try without Falcon'))),
+          h(C.SignatureCheck, { title: 'Upgrade beacon to v2', cu: 214880, rows: [
+            { scheme: 'Ed25519', role: 'Owner wallet', state: 'verified', detail: 'Signed by 9xQe…VFin' },
+            { scheme: 'Falcon-512', role: 'Post-quantum key', state: 'verified', detail: 'Checked by the Candado program · nonce 7' }] }),
+          h(C.TxResult, { ok: true, title: 'beacon upgraded to v2', detail: 'Logs now print “beacon v2”.', cu: 214880, signature: '5vR8kTq2Lm9XcYb4nWd7Hs1Je3gPa6uZo2iFt8VxQyBr' })),
+        h('div', { style: { display: 'flex', flexDirection: 'column', gap: 16 } },
+          h('div', { className: 'cd-panel' },
+            h('div', { className: 'cd-row', style: { justifyContent: 'space-between' } }, h('span', { className: 'cd-title' }, 'beacon-vault'), h(C.StatusBadge, { status: 'locked' })),
+            h('dl', { className: 'cd-kv' }, h('dt', null, 'Owner'), h('dd', null, '9xQe…VFin'), h('dt', null, 'Falcon key'), h('dd', null, '4f9a…c21e'), h('dt', null, 'Next nonce'), h('dd', null, '7'))),
+          h('div', { className: 'cd-panel' },
+            h('span', { className: 'cd-title' }, 'What Falcon signs'),
+            h('dl', { className: 'cd-kv' },
+              h('dt', null, 'Tag'), h('dd', null, 'CANDADO_V01'), h('dt', null, 'Cluster'), h('dd', null, 'devnet'), h('dt', null, 'Action'), h('dd', null, 'UPGRADE'),
+              h('dt', null, 'Nonce'), h('dd', null, '7'), h('dt', null, 'Expiry slot'), h('dd', null, '331,204,880'), h('dt', null, 'Accounts hash'), h('dd', null, 'a71c…0e2b')),
+            h('p', { className: 'cd-body-sm cd-muted cd-flush' }, 'Change any account and this signature stops working.'))))));
+
+</script>
+</body>
+</html>

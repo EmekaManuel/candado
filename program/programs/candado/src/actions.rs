@@ -17,6 +17,7 @@ use anchor_lang::system_program;
 use anchor_spl::token_2022::{self, spl_token_2022::instruction::AuthorityType};
 use anchor_spl::token_interface::{Mint, TokenAccount, TokenInterface};
 use solana_falcon512::FALCON_512_SIGNATURE_LEN;
+use solana_sha256_hasher::hash;
 
 pub type FalconSig = [u8; FALCON_512_SIGNATURE_LEN];
 
@@ -58,7 +59,22 @@ fn emit_action(vault: Pubkey, action: Action, nonce: u64, target: Pubkey, amount
 
 // ----------------------------------------------------------------------------- upgrade_program
 
-/// args: none. keys: [owner, vault, vault_signer, program, program_data, buffer, spill]
+/// The loader v3 buffer header is its state tag and optional authority public key.
+const BUFFER_METADATA_LEN: usize = 37;
+
+fn upgrade_buffer_digest(data: &[u8], authority: &Pubkey) -> Result<[u8; 32]> {
+    require!(
+        data.len() > BUFFER_METADATA_LEN && data[..4] == 1u32.to_le_bytes() && data[4] == 1,
+        CandadoError::InvalidUpgradeBuffer
+    );
+    require!(
+        &data[5..BUFFER_METADATA_LEN] == authority.as_ref(),
+        CandadoError::WrongAuthority
+    );
+    Ok(hash(&data[BUFFER_METADATA_LEN..]).to_bytes())
+}
+
+/// args: SHA-256 of the loader buffer payload. keys: [owner, vault, vault_signer, program, program_data, buffer, spill]
 pub fn handle_upgrade_program(
     ctx: Context<UpgradeProgram>,
     nonce: u64,
@@ -66,6 +82,13 @@ pub fn handle_upgrade_program(
     sig: FalconSig,
 ) -> Result<()> {
     let a = &ctx.accounts;
+    // The loader consumes a successful upgrade's buffer. Preserve StaleNonce on replays.
+    require!(nonce == a.vault.nonce, CandadoError::StaleNonce);
+    require_keys_eq!(
+        *a.buffer.owner,
+        bpf_loader_upgradeable::ID,
+        CandadoError::InvalidUpgradeBuffer
+    );
     let keys = [
         a.owner.key(),
         a.vault.key(),
@@ -75,10 +98,11 @@ pub fn handle_upgrade_program(
         a.buffer.key(),
         a.spill.key(),
     ];
+    let digest = upgrade_buffer_digest(&a.buffer.try_borrow_data()?, &a.vault_signer.key())?;
     authorize(
         &mut ctx.accounts.vault,
         Action::Upgrade,
-        &[],
+        &digest,
         &keys,
         nonce,
         expiry_slot,
@@ -124,7 +148,7 @@ pub struct UpgradeProgram<'info> {
     /// CHECK: must be the program's ProgramData PDA.
     #[account(mut, address = bpf_loader_upgradeable::get_program_data_address(program.key) @ CandadoError::WrongProgramData)]
     pub program_data: UncheckedAccount<'info>,
-    /// CHECK: buffer holding the new ELF; the loader requires its authority == vault signer.
+    /// CHECK: the handler checks buffer owner, state, authority and payload after checking nonce.
     #[account(mut)]
     pub buffer: UncheckedAccount<'info>,
     /// CHECK: receives the buffer's lamports. May be the owner.
@@ -479,4 +503,31 @@ pub struct TransferToken<'info> {
     #[account(mut, token::mint = mint, token::token_program = token_program)]
     pub to: Box<InterfaceAccount<'info, TokenAccount>>,
     pub token_program: Interface<'info, TokenInterface>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn upgrade_buffer_digest_commits_to_entire_payload() {
+        let authority = Pubkey::new_from_array([0x6b; 32]);
+        let payload = [0x85, 0x00, 0x01, 0x00];
+        let mut buffer = 1u32.to_le_bytes().to_vec();
+        buffer.push(1);
+        buffer.extend_from_slice(authority.as_ref());
+        buffer.extend_from_slice(&payload);
+
+        let digest = upgrade_buffer_digest(&buffer, &authority).unwrap();
+        assert_eq!(digest, hash(&payload).to_bytes());
+        for offset in BUFFER_METADATA_LEN..buffer.len() {
+            let mut different_payload = buffer.clone();
+            different_payload[offset] ^= 1;
+            assert_ne!(
+                upgrade_buffer_digest(&different_payload, &authority).unwrap(),
+                digest
+            );
+        }
+        assert!(upgrade_buffer_digest(&buffer[..BUFFER_METADATA_LEN], &authority).is_err());
+    }
 }

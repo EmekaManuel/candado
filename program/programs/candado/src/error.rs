@@ -40,4 +40,12 @@ pub enum CandadoError {
     NoPendingRecovery,
     #[msg("Staged key has not been approved by the current Falcon key")]
     StagedKeyNotAuthorized,
+    #[msg("The upgrade buffer is invalid")]
+    InvalidUpgradeBuffer,
+    #[msg("The recovery cancellation window has ended")]
+    RecoveryWindowClosed,
+    #[msg("The recovery deadline is out of range")]
+    RecoveryDelayOverflow,
+    #[msg("The replacement owner must be able to authorize vault actions")]
+    InvalidNewOwner,
 }

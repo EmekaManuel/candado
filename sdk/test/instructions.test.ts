@@ -1,8 +1,9 @@
-import { Keypair, PublicKey } from "@solana/web3.js";
-import { describe, expect, it } from "vitest";
+import { Connection, Keypair, PublicKey, SystemProgram, Transaction } from "@solana/web3.js";
+import { describe, expect, it, vi } from "vitest";
 import {
   Action, argsHash, COMPUTE_UNITS, createVaultIx, decodeVault, falconInstruction, ixDiscriminator, NoFalconSigner,
-  programDataAddress, toHex, transferSolSpec, upgradeProgramSpec, vaultAddress, vaultSignerAddress,
+  DEVNET_GENESIS_HASH, ERROR_NAMES, LEGACY_TX_LIMIT, keypairWallet, programDataAddress, sendTx, setBufferAuthorityIx,
+  messageFor, sha256, toHex, transferSolSpec, upgradeProgramSpec, vaultAddress, vaultSignerAddress,
 } from "../src/index.js";
 
 const owner = Keypair.generate().publicKey;
@@ -11,7 +12,7 @@ const vault = vaultAddress(owner, 1);
 describe("instruction builders", () => {
   it("upgrade_program: data = disc | nonce | expiry | 666-byte sig; spill defaults to owner", async () => {
     const program = Keypair.generate().publicKey, buffer = Keypair.generate().publicKey;
-    const spec = upgradeProgramSpec({ owner, vault, program, buffer });
+    const spec = upgradeProgramSpec({ owner, vault, program, buffer, bufferHash: sha256(new Uint8Array([1])) });
     expect(spec.hashedKeys.map((k) => k.toBase58())).toEqual(
       [owner, vault, vaultSignerAddress(vault), program, programDataAddress(program), buffer, owner].map((k) => k.toBase58()));
     const ixs = await falconInstruction(spec, { signer: new NoFalconSigner(), nonce: 7n, expirySlot: 99n });
@@ -28,6 +29,25 @@ describe("instruction builders", () => {
     expect(ixs).toHaveLength(1);
     expect(COMPUTE_UNITS.create_vault).toBeNull();
     expect(ixs[0]!.data.at(-1)).toBe(1);
+  });
+
+  it("fits the buffer handoff and Falcon upgrade in one legacy transaction", async () => {
+    const program = Keypair.generate().publicKey, buffer = Keypair.generate().publicKey;
+    const spec = upgradeProgramSpec({ owner, vault, program, buffer, bufferHash: sha256(new Uint8Array([1])) });
+    const [budget, upgrade] = await falconInstruction(spec, { signer: new NoFalconSigner(), nonce: 1n, expirySlot: 99n });
+    const tx = new Transaction({ feePayer: owner, recentBlockhash: PublicKey.default.toBase58() });
+    tx.add(budget!, setBufferAuthorityIx(buffer, owner, vaultSignerAddress(vault)), upgrade!);
+    expect(tx.serialize({ requireAllSignatures: false, verifySignatures: false }).length).toBeLessThanOrEqual(LEGACY_TX_LIMIT);
+  });
+
+  it("binds the full loader payload digest without adding transaction bytes", () => {
+    const program = Keypair.generate().publicKey, buffer = Keypair.generate().publicKey;
+    const base = { owner, vault, program, buffer };
+    const first = upgradeProgramSpec({ ...base, bufferHash: sha256(Uint8Array.of(1, 0, 0)) });
+    const second = upgradeProgramSpec({ ...base, bufferHash: sha256(Uint8Array.of(1, 0, 1)) });
+    expect(first.dataArgs).toHaveLength(0);
+    expect(first.args).toHaveLength(32);
+    expect(messageFor(first, 1, 100)).not.toEqual(messageFor(second, 1, 100));
   });
 
   it("transfer_sol hashes [owner, vault, vault_signer, to] and amount LE", () => {
@@ -60,5 +80,20 @@ describe("vault decoding", () => {
       expect(v.signerBump).toBe(253);
       expect(v.pendingRecovery?.etaUnix ?? null).toBe(pending ? 1234n : null);
     }
+  });
+});
+
+it("preserves the transaction receipt when confirmation rejects with a raw program error", async () => {
+  const connection = new Connection("http://localhost:8899");
+  const payer = Keypair.generate();
+  const signature = "test-signature";
+  vi.spyOn(connection, "getGenesisHash").mockResolvedValue(DEVNET_GENESIS_HASH);
+  vi.spyOn(connection, "getLatestBlockhash").mockResolvedValue({ blockhash: PublicKey.default.toBase58(), lastValidBlockHeight: 1 });
+  vi.spyOn(connection, "sendRawTransaction").mockResolvedValue(signature);
+  vi.spyOn(connection, "confirmTransaction").mockRejectedValue({ InstructionError: [0, { Custom: 6000 + ERROR_NAMES.indexOf("BadFalconSignature") }] });
+  vi.spyOn(connection, "getTransaction").mockResolvedValue(null);
+  const instructions = [SystemProgram.transfer({ fromPubkey: payer.publicKey, toPubkey: owner, lamports: 1 })];
+  await expect(sendTx(connection, keypairWallet(payer), instructions, [], { skipPreflight: true })).rejects.toMatchObject({
+    errorName: "BadFalconSignature", receipt: { signature },
   });
 });

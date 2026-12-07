@@ -114,6 +114,10 @@ pub fn handle_activate_rotated_key(
 ) -> Result<()> {
     let a = &ctx.accounts;
     require!(
+        a.vault.pending_recovery.is_none(),
+        CandadoError::RecoveryAlreadyPending
+    );
+    require!(
         a.staged_key.authorized,
         CandadoError::StagedKeyNotAuthorized
     );

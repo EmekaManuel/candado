@@ -60,12 +60,17 @@ expect_ok "locked upgrade authority" "${CLI[@]}" lock program "$BEACON"
 expect_ok "Quantum-locked" "${CLI[@]}" scan "$BEACON"
 [ "$(solana program show "$BEACON" --url "$URL" --output json | jq -r .authority)" = "$VS" ] && pass "upgrade authority = vault signer"
 
+step "prepare the reviewed beacon v2 payload"
+BEACON_ELF="$ROOT/demo/beacon/out/beacon_v2.so"
+BUFFER=$(KEYPAIR="$WALLET" bash "$ROOT/scripts/beacon-write-buffer.sh" "$VS")
+[ -n "$BUFFER" ] || fail "beacon buffer was not created"
+
 step "try without Falcon"
-expect_ok "rejected onchain: BadFalconSignature" "${CLI[@]}" upgrade "$BEACON" --without-falcon
+expect_ok "rejected onchain: BadFalconSignature" "${CLI[@]}" upgrade "$BEACON" --buffer "$BUFFER" --so "$BEACON_ELF" --without-falcon
 expect_err "Incorrect authority" solana program set-upgrade-authority "$BEACON" --new-upgrade-authority "$OWNER" -k "$WALLET" --url "$URL" --skip-new-upgrade-authority-signer-check
 
 step "upgrade beacon to v2: owner Ed25519 + Falcon-512"
-expect_ok "upgraded" "${CLI[@]}" upgrade "$BEACON" --so "$ROOT/demo/beacon/out/beacon_v2.so"
+expect_ok "upgraded" "${CLI[@]}" upgrade "$BEACON" --buffer "$BUFFER" --so "$BEACON_ELF"
 sleep 2
 expect_ok "beacon v2" "${CLI[@]}" ping "$BEACON"
 

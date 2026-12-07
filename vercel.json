@@ -1,6 +1,9 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "installCommand": "pnpm install --frozen-lockfile",
-  "buildCommand": "pnpm --filter @candado/sdk build",
+  "framework": "vite",
+  "buildCommand": "pnpm --filter @candado/app... build",
+  "outputDirectory": "app/dist",
+  "rewrites": [{ "source": "/app/:path*", "destination": "/index.html" }],
   "functions": { "api/scan.ts": { "maxDuration": 30 } }
 }

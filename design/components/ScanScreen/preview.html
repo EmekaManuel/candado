@@ -1,0 +1,27 @@
+<!-- @dsCard group="Screens" height=673 -->
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>ScanScreen — preview</title></head>
+<body>
+<div id="root"></div>
+<script>
+  var C = window.Candado, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(
+    h(C.AppShell, { active: 'scan', crumbs: ['Scan'] },
+      h('div', { className: 'cd-page-head' },
+        h('span', { className: 'cd-eyebrow' }, '01 / Scan'),
+        h('h1', null, 'Who could take over this program?'),
+        h('p', { className: 'cd-muted cd-flush', style: { maxWidth: 560 } }, 'Candado reads every authority an address depends on and shows how exposed each one is to a quantum computer.'),
+        h(C.StepNav, { current: 0 })),
+      h(C.AddressInput, { label: false, defaultValue: '7Hc2uNqLm9Ve4XsYbRtA1kPw3JdFg8ZoQe5MnUiBvCy', network: 'mainnet' }),
+      h('div', { className: 'cd-cols', style: { gridTemplateColumns: 'minmax(260px, 1fr) 2fr' } },
+        h('div', { className: 'cd-panel' }, h(C.ReadinessScore, { score: 12, summary: '1 of 2 authorities is a single Ed25519 key.' })),
+        h('div', { className: 'cd-list' },
+          h('div', { className: 'cd-list-head' }, h('span', { className: 'cd-label' }, '2 authorities'), h('span', { className: 'cd-eyebrow' }, 'read-only · mainnet')),
+          h(C.AuthorityRow, { kind: 'Upgrade authority', status: 'exposed', address: '9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin', reason: 'A single Ed25519 key can replace this program’s code.', action: h(C.Button, { size: 'md', icon: 'lock' }, 'Lock') }),
+          h(C.AuthorityRow, { kind: 'Program data', status: 'immutable', reason: 'No separate authority.' }))),
+      h(C.Banner, { tone: 'info', title: 'Read-only.' }, 'Scans never send transactions. Locking happens on devnet.')));
+
+</script>
+</body>
+</html>

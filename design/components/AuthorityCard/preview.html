@@ -1,0 +1,17 @@
+<!-- @dsCard group="Scan" height=315 -->
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>AuthorityCard — preview</title></head>
+<body>
+<div id="root" class="cd-stage"></div>
+<script>
+  var C = window.Candado, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(
+    h(C.AuthorityCard, { kind: 'Upgrade authority', title: 'beacon', status: 'exposed', address: '7Hc2uNqLm9Ve4XsYbRtA1kPw3JdFg8ZoQe5MnUiBvCy', scheme: 'Ed25519',
+      reason: 'A single Ed25519 key can replace this program\u2019s code. A quantum computer that breaks that key takes over.',
+      next: 'Upgrades will also need a Falcon-512 signature.',
+      action: h(C.Button, { size: 'md', icon: 'lock' }, 'Lock this authority') })
+  );
+</script>
+</body>
+</html>

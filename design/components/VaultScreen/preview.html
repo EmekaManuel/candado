@@ -1,0 +1,37 @@
+<!-- @dsCard group="Screens" height=892 -->
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>VaultScreen — preview</title></head>
+<body>
+<div id="root"></div>
+<script>
+  var C = window.Candado, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(
+    h(C.AppShell, { active: 'vaults', crumbs: ['Vaults', 'beacon-vault'] },
+      h('div', { className: 'cd-row', style: { justifyContent: 'space-between', alignItems: 'flex-end' } },
+        h('div', { className: 'cd-page-head' },
+          h('span', { className: 'cd-eyebrow' }, 'Vault'),
+          h('div', { className: 'cd-row', style: { gap: 12 } }, h('h1', null, 'beacon-vault'), h(C.StatusBadge, { status: 'locked', size: 'lg' }))),
+        h('div', { className: 'cd-row' }, h(C.Button, { variant: 'secondary', icon: 'key' }, 'Rotate keys'), h(C.Button, { icon: 'upload' }, 'New action'))),
+      h('div', { className: 'cd-specs' },
+        [['2', 'authorities protected'], ['7', 'actions signed with both keys'], ['1', 'attempt rejected'], ['60 s', 'recovery delay (demo)']].map(function (s) {
+          return h('div', { key: s[1] }, h('span', { className: 'v' }, s[0]), h('span', { className: 'cd-body-sm cd-muted' }, s[1]));
+        })),
+      h('div', { className: 'cd-grid2' },
+        h(C.KeyFingerprint, { label: 'Owner', scheme: 'Ed25519', value: '9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin' }),
+        h(C.KeyFingerprint, { label: 'Falcon key fingerprint', scheme: 'Falcon-512', value: '4f9a1be07c3d58e2a6b9f0d4e81c7a3b2d6f5e9c0a8b7d1e3f4a6c9b2e5d0c21e' })),
+      h('div', { className: 'cd-list' },
+        h('div', { className: 'cd-list-head' }, h('span', { className: 'cd-label' }, 'Protected authorities'), h(C.Button, { variant: 'ghost', size: 'md', icon: 'lock' }, 'Lock another')),
+        h(C.AuthorityRow, { kind: 'Upgrade authority', title: 'beacon', status: 'locked', address: '7Hc2uNqLm9Ve4XsYbRtA1kPw3JdFg8ZoQe5MnUiBvCy', reason: 'Upgrades need Ed25519 + Falcon-512.' }),
+        h(C.AuthorityRow, { kind: 'Mint authority', title: 'Test USD', status: 'locked', address: 'CnDd5Vg9rS2kLqWm4aZpYt8XbE7uHfNcJ3oR1sQeV6xD', reason: 'Minting needs Ed25519 + Falcon-512.' })),
+      h('div', { className: 'cd-panel' },
+        h('div', { className: 'cd-row', style: { justifyContent: 'space-between' } }, h('span', { className: 'cd-title' }, 'Activity'), h('a', { className: 'cd-link cd-body-sm', href: '#' }, 'View all')),
+        h('ul', { className: 'cd-log' },
+          h('li', null, h('span', { className: 'cd-mono cd-muted' }, '19:38:02'), h('span', null, 'beacon upgraded to v2 · 214,880 CU'), h(C.StatusBadge, { status: 'locked', label: 'Both keys' })),
+          h('li', null, h('span', { className: 'cd-mono cd-muted' }, '19:36:51'), h('span', null, 'Upgrade attempted without Falcon'), h(C.StatusBadge, { status: 'exposed', label: 'Rejected' })),
+          h('li', null, h('span', { className: 'cd-mono cd-muted' }, '19:31:10'), h('span', null, 'Mint authority for Test USD registered'), h(C.StatusBadge, { status: 'locked', label: 'Locked' })),
+          h('li', null, h('span', { className: 'cd-mono cd-muted' }, '19:30:44'), h('span', null, 'Vault activated · proof of possession'), h(C.StatusBadge, { status: 'immutable', label: 'Created' }))))));
+
+</script>
+</body>
+</html>

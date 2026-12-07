@@ -1,7 +1,9 @@
 /** High-level flows: what the CLI and the web app call. Every flow checks it is talking to devnet. */
 import { Connection, Keypair, PublicKey, TransactionInstruction } from "@solana/web3.js";
+import { argsHash } from "./message.js";
+import { toHex } from "./bytes.js";
 import { AuthorityKind, DEFAULT_EXPIRY_SLOTS, MIN_DEMO_RECOVERY_DELAY_SECS, MIN_RECOVERY_DELAY_SECS, TOKEN_PROGRAM_ID } from "./constants.js";
-import { createBufferIxs, setBufferAuthorityIx, setUpgradeAuthorityIx, splSetAuthorityIx, writeBufferIx } from "./external.js";
+import { createBufferIxs, readUpgradeBufferHash, setBufferAuthorityIx, setUpgradeAuthorityIx, splSetAuthorityIx, writeBufferIx } from "./external.js";
 import type { FalconSigner } from "./falcon.js";
 import {
   activateRotatedKeySpec, activateVaultSpec, cancelRecoveryIx, completeRecoveryIx, createVaultIx, FalconActionSpec, falconInstruction,
@@ -13,6 +15,7 @@ import { assertDevnet, sendTx, SentTx, simulateTx, Simulated, Wallet } from "./t
 import { fetchVault, VaultState } from "./vault.js";
 
 export interface Ctx { connection: Connection; wallet: Wallet }
+export interface FalconAuthorization { nonce: bigint; expirySlot: bigint; accountsHash: string }
 
 async function requireVault(connection: Connection, vault: PublicKey): Promise<VaultState> {
   const v = await fetchVault(connection, vault);
@@ -25,8 +28,17 @@ async function auth(connection: Connection, vault: PublicKey, signer: FalconSign
   return { signer, nonce: n, expirySlot: BigInt(slot + DEFAULT_EXPIRY_SLOTS) };
 }
 /** Sign and send one Falcon-gated action at the vault's current nonce. */
-export async function runFalconAction(ctx: Ctx, spec: FalconActionSpec, signer: FalconSigner): Promise<SentTx> {
-  return sendTx(ctx.connection, ctx.wallet, await falconInstruction(spec, await auth(ctx.connection, spec.vault, signer)));
+export async function runFalconAction(ctx: Ctx, spec: FalconActionSpec, signer: FalconSigner, options?: {
+  beforeAction?: TransactionInstruction[];
+  skipPreflight?: boolean;
+  onAuthorization?: (authorization: FalconAuthorization) => void;
+}): Promise<SentTx> {
+  await assertDevnet(ctx.connection);
+  const authorization = await auth(ctx.connection, spec.vault, signer);
+  options?.onAuthorization?.({ nonce: authorization.nonce, expirySlot: authorization.expirySlot, accountsHash: toHex(argsHash(spec.args, spec.hashedKeys)) });
+  const instructions = await falconInstruction(spec, authorization);
+  const action = instructions.pop()!;
+  return sendTx(ctx.connection, ctx.wallet, [...instructions, ...(options?.beforeAction ?? []), action], [], { skipPreflight: options?.skipPreflight });
 }
 /** Same, but only simulate. */
 export async function simulateFalconAction(ctx: Ctx, spec: FalconActionSpec, signer: FalconSigner): Promise<Simulated> {
@@ -88,8 +100,11 @@ export async function writeBufferForVault(ctx: Ctx, p: { vault: PublicKey; elf: 
   return buffer.publicKey;
 }
 
-export const upgradeProgram = (ctx: Ctx, p: { vault: PublicKey; program: PublicKey; buffer: PublicKey; falcon: FalconSigner }) =>
-  runFalconAction(ctx, upgradeProgramSpec({ owner: ctx.wallet.publicKey, ...p }), p.falcon);
+export async function upgradeProgram(ctx: Ctx, p: { vault: PublicKey; program: PublicKey; buffer: PublicKey; bufferHash?: Uint8Array; falcon: FalconSigner }) {
+  await assertDevnet(ctx.connection);
+  const bufferHash = p.bufferHash ?? await readUpgradeBufferHash(ctx.connection, p.buffer);
+  return runFalconAction(ctx, upgradeProgramSpec({ owner: ctx.wallet.publicKey, ...p, bufferHash }), p.falcon);
+}
 
 export const setProgramAuthority = (ctx: Ctx, p: { vault: PublicKey; program: PublicKey; newAuthority: PublicKey | null; falcon: FalconSigner }) =>
   runFalconAction(ctx, setProgramAuthoritySpec({ owner: ctx.wallet.publicKey, ...p }), p.falcon);
@@ -110,7 +125,7 @@ export const transferToken = (ctx: Ctx, p: { vault: PublicKey; mint: PublicKey; 
 /** Falcon only: the wallet here is just the fee payer. */
 export const startRecovery = (ctx: Ctx, p: { vault: PublicKey; newOwner: PublicKey; falcon: FalconSigner }) =>
   runFalconAction(ctx, initRecoverySpec({ payer: ctx.wallet.publicKey, vault: p.vault, newOwner: p.newOwner }), p.falcon);
-/** Owner (Ed25519) only. */
+/** Current owner only, before the onchain recovery deadline. */
 export const cancelRecovery = (ctx: Ctx, p: { vault: PublicKey }) => sendTx(ctx.connection, ctx.wallet, cancelRecoveryIx({ owner: ctx.wallet.publicKey, vault: p.vault }));
 /** Anyone, after the delay. */
 export const completeRecovery = (ctx: Ctx, p: { vault: PublicKey }) => sendTx(ctx.connection, ctx.wallet, completeRecoveryIx({ payer: ctx.wallet.publicKey, vault: p.vault }));

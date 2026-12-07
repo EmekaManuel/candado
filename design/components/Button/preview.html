@@ -1,0 +1,22 @@
+<!-- @dsCard group="Actions" height=144 -->
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Button — preview</title></head>
+<body>
+<div id="root" class="cd-stage"></div>
+<script>
+  var C = window.Candado, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(
+    h(React.Fragment, null,
+      h('div', { className: 'cd-row' },
+        h(C.Button, { variant: 'primary', icon: 'lock' }, 'Lock this authority'),
+        h(C.Button, { variant: 'secondary' }, 'View on explorer'),
+        h(C.Button, { variant: 'ghost', icon: 'copy' }, 'Copy')),
+      h('div', { className: 'cd-row' },
+        h(C.Button, { variant: 'primary', size: 'md', kbd: '\u21B5' }, 'Scan'),
+        h(C.Button, { variant: 'danger', size: 'md', icon: 'x' }, 'Try without Falcon'),
+        h(C.Button, { variant: 'secondary', size: 'md', loading: true }, 'Waiting for wallet')))
+  );
+</script>
+</body>
+</html>

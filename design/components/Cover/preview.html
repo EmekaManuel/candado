@@ -1,0 +1,57 @@
+<!-- @dsCard height=288 -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Candado</title>
+<style>
+  html, body { margin: 0; height: 100%; }
+  body { background: var(--bg); color: var(--ink); font-family: var(--font-sans); overflow: hidden; }
+  .cover { position: relative; height: 288px; overflow: hidden; }
+  .grid { position: absolute; inset: 0; }
+  .grid svg { width: 100%; height: 100%; display: block; }
+  .gl { stroke: var(--lattice); stroke-width: 1; }
+  .art { position: absolute; top: 0; right: 0; width: 448px; height: 288px; }
+  .shackle { fill: none; stroke: var(--ink); stroke-width: 16; }
+  .cell { fill: var(--ink); }
+  .lit { fill: var(--locked); }
+  .off { fill: var(--surface-raised); stroke: var(--line-strong); stroke-width: 1; }
+  .words { position: absolute; left: 32px; bottom: 32px; max-width: 480px; }
+  .eyebrow { font-family: var(--font-mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-muted); margin: 0 0 12px; }
+  .name { margin: 0; font-size: 96px; line-height: .86; font-weight: 600; letter-spacing: -0.06em; }
+  .tag { margin: 16px 0 0 2px; font-size: 15px; line-height: 22px; color: var(--ink-muted); max-width: 400px; }
+  .tag b { color: var(--ink); font-weight: 500; }
+</style>
+</head>
+<body>
+<div class="cover">
+  <div class="grid" aria-hidden="true">
+    <svg preserveAspectRatio="none" viewBox="0 0 960 288">
+      <path class="gl" d="M0 32H960M0 96H960M0 160H960M0 224H960M64 0V288M128 0V288M192 0V288M256 0V288M320 0V288M384 0V288M448 0V288M512 0V288M576 0V288M640 0V288M704 0V288M768 0V288M832 0V288M896 0V288"/>
+    </svg>
+  </div>
+  <div class="art" aria-hidden="true">
+    <svg viewBox="0 0 448 288" width="448" height="288">
+      <path class="shackle" d="M150 128V92a74 74 0 0 1 148 0v36"/>
+      <rect class="cell" x="108" y="128" width="72" height="52" rx="8"/>
+      <rect class="cell" x="188" y="128" width="72" height="52" rx="8"/>
+      <rect class="cell" x="268" y="128" width="72" height="52" rx="8"/>
+      <rect class="cell" x="108" y="188" width="72" height="52" rx="8"/>
+      <rect class="lit"  x="188" y="188" width="72" height="52" rx="8"/>
+      <rect class="cell" x="268" y="188" width="72" height="52" rx="8"/>
+      <rect class="cell" x="108" y="248" width="72" height="52" rx="8"/>
+      <rect class="cell" x="188" y="248" width="72" height="52" rx="8"/>
+      <rect class="cell" x="268" y="248" width="72" height="52" rx="8"/>
+      <rect class="off" x="364" y="40" width="28" height="20" rx="4"/>
+      <rect class="off" x="28" y="104" width="28" height="20" rx="4"/>
+      <rect class="lit" x="396" y="168" width="28" height="20" rx="4" opacity=".5"/>
+    </svg>
+  </div>
+  <div class="words">
+    <p class="eyebrow">Post-quantum · Solana</p>
+    <h1 class="name">candado</h1>
+    <p class="tag"><b>A quantum padlock for the keys that control Solana protocols.</b> Every upgrade, mint and transfer needs Ed25519 and Falcon-512.</p>
+  </div>
+</div>
+</body>
+</html>

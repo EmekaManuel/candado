@@ -1,0 +1,18 @@
+<!-- @dsCard group="Feedback" height=272 -->
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Banner — preview</title></head>
+<body>
+<div id="root" class="cd-stage"></div>
+<script>
+  var C = window.Candado, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(
+    h(React.Fragment, null,
+      h(C.Banner, { tone: 'info', title: 'Devnet only.' }, 'Candado is unaudited. Test with it; don\u2019t hold real funds.'),
+      h(C.Banner, { tone: 'success', title: 'Authority locked.' }, 'Upgrades to beacon now need both keys.'),
+      h(C.Banner, { tone: 'warning', title: 'Recovery started.' }, 'If it wasn\u2019t you, cancel it now.'),
+      h(C.Banner, { tone: 'danger', title: 'Signature rejected.' }, 'Nothing changed onchain.'))
+  );
+</script>
+</body>
+</html>

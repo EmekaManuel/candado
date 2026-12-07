@@ -1,0 +1,20 @@
+<!-- @dsCard group="Use" height=456 -->
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>SignatureCheck — preview</title></head>
+<body>
+<div id="root" class="cd-stage"></div>
+<script>
+  var C = window.Candado, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(
+    h(React.Fragment, null,
+      h(C.SignatureCheck, { title: 'Upgrade beacon to v2', cu: 181204, rows: [
+        { scheme: 'Ed25519', role: 'Owner wallet', state: 'verified', detail: 'Signed by 9xQe\u2026VFin' },
+        { scheme: 'Falcon-512', role: 'Post-quantum key', state: 'verified', detail: 'Checked by the Candado program \u00B7 key 4f9a\u2026c21e' }] }),
+      h(C.SignatureCheck, { title: 'Try without Falcon', rows: [
+        { scheme: 'Ed25519', role: 'Owner wallet', state: 'verified' },
+        { scheme: 'Falcon-512', role: 'Post-quantum key', state: 'failed', detail: 'BadFalconSignature \u00B7 nothing changed' }] }))
+  );
+</script>
+</body>
+</html>

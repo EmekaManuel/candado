@@ -1,0 +1,16 @@
+<!-- @dsCard group="Navigation" height=116 -->
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>StepNav — preview</title></head>
+<body>
+<div id="root" class="cd-stage-wide"></div>
+<script>
+  var C = window.Candado, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(
+    h(React.Fragment, null,
+      h(C.StepNav, { current: 0 }),
+      h(C.StepNav, { current: 2 }))
+  );
+</script>
+</body>
+</html>

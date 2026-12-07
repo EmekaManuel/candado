@@ -25,6 +25,11 @@ Cut order if behind: Token-2022 extension scanning, treasury transfers, owner ro
 Never cut: onchain Falcon verify, "try without Falcon" rejection, recovery with delay, threat model, tests.
 
 ## Done
+- Prompt 8 defensive review. The threat model records all instructions, trust assumptions, recovery trade-offs, findings and regression tests. Credits distinguish Blueshift’s onchain verifier, PQClean’s Rust test signer, and the Falcon reference WASM signer used by the SDK and browser. The landing page and threat model identify native upgrade-authority CPI and delayed recovery as Candado’s contribution. The Squads PDA owner path is documented as a composition option awaiting end-to-end validation. [Threat model](docs/THREAT_MODEL.md) · [Cryptography credits](CREDITS.md)
+- Prompt 8 hardening. Upgrade approvals include the full buffer payload digest. Recovery cancellation ends at the same deadline at which completion opens. Finalization moves the nonce forward, and effective key changes wait for pending recovery to resolve. Recovery validates deadlines and reserved owner addresses. The SDK rejects integers that would round or wrap before signing.
+- Prompt 8 verification. Offline SBF build, 68 LiteSVM tests, 9 program host tests, the exhaustive Falcon verifier fixture, 44 SDK tests, and 6 API tests passed. Program Clippy, strict TypeScript checks, and the app production build passed. The message checks cover 128 generated messages, all 40,035 one-byte alternatives to a signed fixture, and every pairwise swap across seven distinct account keys.
+- Prompt 7 revised design implemented in `app/` using the supplied `design/` tokens, styles and screen references. Public landing page, app sidebar, address-specific workflow routes, and a vault dashboard with paginated activity. The browser workflow uses Vite, React, TypeScript and Solana Wallet Adapter. The landing page links its compute claims to recorded devnet transactions and offers the packaged SDK.
+- Prompt 7 devnet browser coverage: mainnet and devnet scans, Falcon WASM key generation and encrypted backup round trip, vault creation and activation, beacon deployment and lock, test mint lock, beacon v1 → v2, and minting. The test used disposable Wallet Standard signers. A fresh Phantom profile connected. Production build and strict typecheck pass. SDK 39/39 and API 6/6 tests pass.
 - Prompt 6 scanner + readiness score (docs/SCANNER.md):
   - `sdk/src/scan` (also exported as `@candado/sdk/scan`, no Falcon/WASM, browser-safe):
     - read-only `ScanSource` (connection, record, strict replay);
@@ -56,7 +61,23 @@ Never cut: onchain Falcon verify, "try without Falcon" rejection, recovery with 
 - Prompt 0 scaffold (repo layout, .gitignore, .env.example files, LICENSE, CREDITS.md).
 
 ## Next
-- Prompt 7: web app (Scan -> Lock -> Use -> Recover). Wait for user confirmation before starting.
+- Publish the revised Prompt 7 design and finish live browser verification of the failed-transaction receipt, treasury transfer and Falcon-only recovery. The revised production build is available locally with `pnpm build` and `pnpm --filter @candado/app preview`. [Earlier Vercel deployment](https://candado-two.vercel.app)
+- Prompt 8 rollout: the hardened binary and clients need a coordinated devnet release. The live program still accepts the earlier upgrade signing preimage. Update it before using the new SDK or app to sign an upgrade.
+- Prompt 9: README, launch post, and demo video. Wait for user confirmation before starting.
+
+## Measured numbers (Prompt 8, local LiteSVM, 2026-12-07)
+
+- The beacon upgrade with its payload digest used 343,241 compute units in the end-to-end fixture and fit in a 1,166-byte legacy transaction.
+- Recovery initiation used up to 329,400 compute units in this run. Cancellation and completion used 3,457 and 3,477 respectively, each in a 251-byte transaction.
+- The Rust signer test verified all 40,035 one-byte mutations against Blueshift’s host verifier in 0.25 seconds. The unchanged message verified with the same signature.
+
+## Measured numbers (Prompt 7, browser exercise, 2026-12-07)
+
+- Falcon activation used 317,403 CU. The beacon authority transfer and registration used 13,253 CU.
+- Test mint authority transfer and registration used 10,994 CU. [Devnet receipt](https://explorer.solana.com/tx/5coSWqaT86sXhUztwhUfc1qxGNpoU1fjopmpmE6MZEtCHeM1h3UQmWQGTz9wh84kQvvxdyFbG3JEcbVWDTwjJ83P?cluster=devnet)
+- Atomic beacon upgrade with the buffer authority handoff used 341,564 CU. Browser ping changed from `beacon v1` to `beacon v2`. [Devnet receipt](https://explorer.solana.com/tx/4P5ivJrpK77DEJ1Xn37CzC3sqv421xV3R9XDueaG2tnwgNBqZd6sXHiMUvq5QDReLWG4qTQocBgRwcnit5c3VAkm?cluster=devnet)
+- Minting with both keys used 337,316 CU. [Devnet receipt](https://explorer.solana.com/tx/2GHKc2Xk6tkWQL3dXMCs2mYzfN6KtuG9Ntb6gxh4FrgyvS6Vudp5SiNTYu2YcDD2gGtYtoBcyBaaeNzHP7PiTq7L?cluster=devnet)
+- [Landing](docs/screenshots/prompt-07-landing.png), [Scan](docs/screenshots/prompt-07-scan.png), [Lock](docs/screenshots/prompt-07-lock.png), [Use](docs/screenshots/prompt-07-use.png), and [mobile Scan](docs/screenshots/prompt-07-mobile.png).
 
 ## Scanner results on the fixtures (Prompt 6, recorded 2026-12-07; neutral readout)
 | Target | Kind | Authority | Says | Score |
@@ -169,7 +190,7 @@ CU varies ±3k between runs (PDA bump search). Every measured value is under the
 - Scanner: Squads v3, SPL Governance and other multisig programs aren't decoded (shown as Unknown with the programs listed). Squads v3 is common on mainnet (Phoenix, Meteora DLMM), so decoding it is a candidate stretch item.
 - Scanner: PDA resolution reads recent transactions. On the public RPCs that is slow and rate-limited (20 s budget; the report says how many weren't checked). A PDA with no recent history stays Unknown. The API should use a paid RPC.
 - Public devnet RPC returns 403 for `getProgramAccounts` on the token programs, so devnet wallet scans can't list mints there (the report says so). Upgradeable-loader listing works.
-- api/: cache and rate limit are in memory per instance. `vercel.json` is written but not deployed (needs the user's Vercel project + `MAINNET_RPC_URL`); verified locally with `node api/dev-server.ts`.
+- api/: cache and rate limit are in memory per instance. Mainnet scan responses were verified through the local dev server and the earlier Vercel deployment. Set `MAINNET_RPC_URL` server-side for a dedicated RPC provider.
 - Devnet runs the Prompt 4 build. The Prompt 3 demo vault `Dx1mZGYX…` no longer deserializes and is abandoned. Beacon `B9kBRym3…` was released from it first, back to the devnet key. Vaults created from Prompt 5 on use the current layout.
 - stage_falcon_key, like create_vault, must be sent WITHOUT a compute-budget ix (1,179 B; with one it is 1,219 B).
 - Vault fields after `pending_recovery` shift by 73 B while a recovery is pending (Borsh Option). Clients must Borsh-decode, not read fixed offsets past `recovery_delay_secs`.
@@ -178,7 +199,8 @@ CU varies ±3k between runs (PDA bump search). Every measured value is under the
 - Authority records are informational: actions don't require them and set_*_authority doesn't close them. Scanner/UI must read live authorities from the chain.
 - The old Prompt 2–4 demo Falcon key is still an UNENCRYPTED file at ~/.config/candado/devnet-demo.falcon.json (outside the repo). It only controls the abandoned vault, nothing uses it any more, and it can be deleted. The CLI writes encrypted key files only (mode 600, default ~/.config/candado/falcon.key.json).
 - `candado scan` is a basic program/mint authority check. The real scanner (wallet mode, Token-2022 extensions, Squads, score) is Prompt 6.
-- The CLI's `--without-falcon` simulates the transaction (no fee, nothing lands). The onchain rejection is shown from the simulation logs, so there is no failed-tx explorer link. The web app's "Try without Falcon" can send it for real (skipPreflight) if an explorer link is wanted.- Public devnet RPC rate limits: `solana program deploy --use-rpc` crawled for over 20 min and was killed. The default TPU path worked in a few minutes. Failed deploys leave buffers holding SOL; recover with `solana program close --buffers` (that recovered ~2.3 SOL on 2026-12-07).
+- The CLI's `--without-falcon` uses simulation. The browser's **Try without Falcon** submits a deliberately invalid devnet signature. The SDK regression test covers the transaction error returned by web3.js and preserves its explorer receipt.
+- Public devnet RPC rate limits: `solana program deploy --use-rpc` crawled for over 20 min and was killed. The default TPU path worked in a few minutes. Failed deploys leave buffers holding SOL; recover with `solana program close --buffers` (that recovered ~2.3 SOL on 2026-12-07).
 - On devnet so far (Prompt 5 integration run): mint_to, transfer_sol, upgrade_program, set_program_authority (Prompt 4 release) and all recovery instructions. Covered by litesvm only: transfer_token, set_mint_authority, rotate_owner, Falcon key rotation.
 - Tried `opt-level = "z"` to shrink the program: only 8 percent smaller and +5 to 10k CU per action, so reverted.
 - Layout note: Anchor workspace is `program/` with the crate at `program/programs/candado/` (not `program/src`), tests are a separate crate `program/tests` (needs stable Rust: litesvm 0.18 requires rustc 1.97+, the SBF toolchain is 1.89).

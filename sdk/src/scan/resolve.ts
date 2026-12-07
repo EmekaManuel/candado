@@ -68,9 +68,18 @@ const settle = async <T>(p: Promise<T>, fallback: T): Promise<T> => { try { retu
 
 export async function resolveController(
   src: ScanSource, authority: string | null, hints: string[] = [], limits: ResolveLimits = DEFAULT_RESOLVE_LIMITS,
+  knownVaults: string[] = [],
 ): Promise<Controller> {
   if (!authority) return { kind: "none" };
   if (isOnCurve(authority)) return { kind: "ed25519", key: authority };
+
+  for (const vault of knownVaults) {
+    let key: PublicKey;
+    try { key = new PublicKey(vault); } catch { continue; }
+    if (vaultSignerAddress(key).toBase58() !== authority) continue;
+    const controller = await candadoVault(src, vault, authority);
+    if (controller) return controller;
+  }
 
   const head = await settle(src.getAccount(authority, { offset: 0, length: 0 }), null);
   const sigs = [...new Set([

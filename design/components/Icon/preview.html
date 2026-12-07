@@ -1,0 +1,17 @@
+<!-- @dsCard group="Brand" height=108 -->
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Icon — preview</title></head>
+<body>
+<div id="root" class="cd-stage-row"></div>
+<script>
+  var C = window.Candado, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(
+    h(React.Fragment, null,
+      ['lock','unlock','shield','users','help','key','scan','search','copy','check','x','clock','alert','info','arrowRight','chevronRight','upload','coins','refresh','external','code','github','lattice'].map(function (n) {
+        return h('span', { key: n, title: n, style: { color: 'var(--ink)' } }, h(C.Icon, { name: n, size: 20 }));
+      }))
+  );
+</script>
+</body>
+</html>

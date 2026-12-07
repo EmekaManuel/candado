@@ -1,0 +1,16 @@
+<!-- @dsCard group="Use" height=204 -->
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>TxResult — preview</title></head>
+<body>
+<div id="root" class="cd-stage"></div>
+<script>
+  var C = window.Candado, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(
+    h(React.Fragment, null,
+      h(C.TxResult, { ok: true, title: 'beacon upgraded to v2', detail: 'Logs now print \u201Cbeacon v2\u201D.', cu: 214880, signature: '5vR8kTq2Lm9XcYb4nWd7Hs1Je3gPa6uZo2iFt8VxQyBr' }),
+      h(C.TxResult, { ok: false, title: 'Rejected onchain', detail: 'BadFalconSignature', signature: '3kPq7Wm2Xn9cVb5Lr8Ty1Hd4Js6gUa2zEo7iQs3NfRt' }))
+  );
+</script>
+</body>
+</html>

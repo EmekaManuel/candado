@@ -85,11 +85,12 @@ export function registerAuthorityIx(p: { owner: PublicKey; vault: PublicKey; ass
 
 // ------------------------------------------------------------------------------- program actions
 
-/** spill defaults to the owner: a separate spill account costs 32 B of the 66 B headroom. */
-export function upgradeProgramSpec(p: { owner: PublicKey; vault: PublicKey; program: PublicKey; buffer: PublicKey; spill?: PublicKey }): FalconActionSpec {
+/** bufferHash is the SHA-256 of the complete loader buffer payload, without its 37-byte header. */
+export function upgradeProgramSpec(p: { owner: PublicKey; vault: PublicKey; program: PublicKey; buffer: PublicKey; bufferHash: Uint8Array; spill?: PublicKey }): FalconActionSpec {
+  if (p.bufferHash.length !== 32) throw new Error("upgrade buffer SHA-256 must be 32 bytes");
   const vs = vaultSignerAddress(p.vault), pd = programDataAddress(p.program), spill = p.spill ?? p.owner;
   return {
-    name: "upgrade_program", action: Action.Upgrade, vault: p.vault, args: new Uint8Array(),
+    name: "upgrade_program", action: Action.Upgrade, vault: p.vault, args: p.bufferHash.slice(),
     hashedKeys: [p.owner, p.vault, vs, p.program, pd, p.buffer, spill], dataArgs: new Uint8Array(),
     accounts: [w(p.owner, true), w(p.vault), r(vs), w(p.program), w(pd), w(p.buffer), w(spill, spill.equals(p.owner)),
       r(SYSVAR_RENT_PUBKEY), r(SYSVAR_CLOCK_PUBKEY), r(BPF_LOADER_UPGRADEABLE)],

@@ -1,0 +1,16 @@
+<!-- @dsCard group="Recover" height=754 -->
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>RecoveryCountdown — preview</title></head>
+<body>
+<div id="root" class="cd-stage"></div>
+<script>
+  var C = window.Candado, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(
+    h(React.Fragment, null,
+      h(C.RecoveryCountdown, { secondsLeft: 42, totalSeconds: 60, demo: true, newOwner: 'Fq7sRk2vNw9pLm4tYx8cBd3hJe6gUa1zQo5iKs7XnWb' }),
+      h(C.RecoveryCountdown, { secondsLeft: 0, totalSeconds: 60, demo: true, newOwner: 'Fq7sRk2vNw9pLm4tYx8cBd3hJe6gUa1zQo5iKs7XnWb' }))
+  );
+</script>
+</body>
+</html>

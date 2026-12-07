@@ -1,0 +1,17 @@
+<!-- @dsCard group="Status" height=164 -->
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>StatusBadge — preview</title></head>
+<body>
+<div id="root" class="cd-stage-row"></div>
+<script>
+  var C = window.Candado, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(
+    h(React.Fragment, null,
+      ['exposed','partial','locked','immutable','unknown'].map(function (s) { return h(C.StatusBadge, { key: s, status: s }); }),
+      h('div', { style: { width: '100%' } }),
+      h(C.StatusBadge, { status: 'exposed', size: 'lg' }), h(C.StatusBadge, { status: 'locked', size: 'lg' }))
+  );
+</script>
+</body>
+</html>

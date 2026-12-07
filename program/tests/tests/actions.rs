@@ -122,7 +122,7 @@ fn upgrade_case(e: &Env, program: Address, buffer: Address) -> Case {
     Case {
         name: "upgrade_program",
         action: UPGRADE,
-        args: vec![],
+        args: sha(&[&e.svm.get_account(&buffer).unwrap().data[37..]]).to_vec(),
         // spill = owner (saves a key in the tx)
         keys: vec![o, e.vault, vs, program, pd, buffer, o],
         data_args: vec![],

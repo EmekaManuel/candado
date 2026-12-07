@@ -38,7 +38,7 @@ pub enum Action {
     CancelRecovery = 10,
 }
 
-/// args_hash = sha256(canonical Borsh args || every account key the action touches, in instruction order).
+/// args_hash = sha256(canonical inputs || ordered account keys), as defined in MESSAGE_FORMAT.md.
 pub fn args_hash(args: &[u8], account_keys: &[Pubkey]) -> [u8; 32] {
     let mut parts: Vec<&[u8]> = Vec::with_capacity(1 + account_keys.len());
     parts.push(args);
@@ -72,6 +72,7 @@ pub fn build_message(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use solana_sha256_hasher::hash;
 
     fn unhex(s: &str) -> Vec<u8> {
         (0..s.len())
@@ -105,13 +106,68 @@ mod tests {
         assert_eq!(m.to_vec(), unhex("43616e6461646f5f56310000111111111111111111111111111111111111111111111111111111111111111122222222222222222222222222222222222222222222222222222222222222223333333333333333333333333333333333333333333333333333333333333333000000000000000000e8030000000000008c0dd7494fdf000151a850d34a888e1d974ee33abe80b5732779d71fe86278b7"));
 
         let args = 1_000_000u64.to_le_bytes();
-        let ah = args_hash(&args, &[owner, v, dest]);
+        let ah = args_hash(&args, &[owner, v, key(0x66), dest]);
         assert_eq!(
             ah.to_vec(),
-            unhex("52f6ca99e121758ac8863ad86eb50dd5f4357b1fdf4878c4fda4025e2ce3281c")
+            unhex("a48e8c6925bad1ca3b7e5b2ff13cac3434ef201525e7ddbdcd881b1daa32b441")
         );
         let m = build_message(&g, &p, &v, Action::TransferSol, 7, 123_456_789, &ah);
-        assert_eq!(m.to_vec(), unhex("43616e6461646f5f5631000011111111111111111111111111111111111111111111111111111111111111112222222222222222222222222222222222222222222222222222222222222222333333333333333333333333333333333333333333333333333333333333333305070000000000000015cd5b070000000052f6ca99e121758ac8863ad86eb50dd5f4357b1fdf4878c4fda4025e2ce3281c"));
+        assert_eq!(m.to_vec(), unhex("43616e6461646f5f5631000011111111111111111111111111111111111111111111111111111111111111112222222222222222222222222222222222222222222222222222222222222222333333333333333333333333333333333333333333333333333333333333333305070000000000000015cd5b0700000000a48e8c6925bad1ca3b7e5b2ff13cac3434ef201525e7ddbdcd881b1daa32b441"));
+    }
+
+    #[test]
+    fn generated_message_corpus_matches_sdk_digest() {
+        const ACTIONS: [Action; 11] = [
+            Action::Init,
+            Action::Upgrade,
+            Action::SetProgramAuthority,
+            Action::MintTo,
+            Action::SetMintAuthority,
+            Action::TransferSol,
+            Action::TransferToken,
+            Action::RotateFalcon,
+            Action::RotateOwner,
+            Action::InitRecovery,
+            Action::CancelRecovery,
+        ];
+        let mut state = 0x6d2b79f5u32;
+        let mut bytes = |length| -> Vec<u8> {
+            (0..length)
+                .map(|_| {
+                    state ^= state << 13;
+                    state ^= state >> 17;
+                    state ^= state << 5;
+                    state as u8
+                })
+                .collect()
+        };
+        let mut corpus = Vec::new();
+        for i in 0..128 {
+            let genesis = bytes(32).try_into().unwrap();
+            let program = Pubkey::new_from_array(bytes(32).try_into().unwrap());
+            let vault = Pubkey::new_from_array(bytes(32).try_into().unwrap());
+            let args = bytes(i % 35);
+            let keys: Vec<Pubkey> = (0..i % 7 + 1)
+                .map(|_| Pubkey::new_from_array(bytes(32).try_into().unwrap()))
+                .collect();
+            let sampled_nonce = u64::from_le_bytes(bytes(8).try_into().unwrap());
+            let nonce = [0, u64::MAX, sampled_nonce][i % 3];
+            let expiry = u64::from_le_bytes(bytes(8).try_into().unwrap());
+            let message = build_message(
+                &genesis,
+                &program,
+                &vault,
+                ACTIONS[i % ACTIONS.len()],
+                nonce,
+                expiry,
+                &args_hash(&args, &keys),
+            );
+            corpus.extend_from_slice(&message);
+        }
+        assert_eq!(
+            hash(&corpus).to_bytes().to_vec(),
+            unhex("53d981b0533bb3b4703b30cbcb188d47bbe903291c2f77d2a8f9a6fd56ccfc79")
+        );
     }
 
     #[test]

@@ -1,0 +1,16 @@
+<!-- @dsCard group="Brand" height=76 -->
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Kbd — preview</title></head>
+<body>
+<div id="root" class="cd-stage-row"></div>
+<script>
+  var C = window.Candado, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(
+    h(React.Fragment, null,
+      h(C.Kbd, null, '\u2318K'), h(C.Kbd, null, '\u21B5'), h(C.Kbd, null, 'Esc'),
+      h('span', { className: 'cd-body-sm cd-muted' }, 'Press ', h(C.Kbd, null, '\u2318K'), ' to scan any address'))
+  );
+</script>
+</body>
+</html>

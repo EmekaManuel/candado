@@ -13,11 +13,11 @@ Candado does three things:
 2. **Lock:** move an authority into a Candado vault, where actions require Ed25519 + Falcon-512.
 3. **Recover:** if Ed25519 breaks, the Falcon key alone can take control after a public time delay.
 
-Candado complements Solana's native recovery-key program; it does not replace it. Say this everywhere.
+Candado complements Solana’s planned native recovery keys. It applies an established two-signature pattern to native upgrade authority through the upgradeable loader, and adds a delayed Falcon-only recovery path. Single-key authorities can adopt it without setting up a multisig. Squads overlap and possible composition are described in [the threat model](docs/THREAT_MODEL.md).
 
 ## Non-negotiables
 
-- **Never hand-roll Falcon.** Verify onchain with `solana_falcon512` (Blueshift, MIT, not audited). Sign with PQClean-derived code (`pqcrypto-falcon` in Rust, or a WASM build of PQClean Falcon-512 for JS) or another library only if it passes the cross-test in Prompt 1. Credit both in README.
+- **Reuse Falcon implementations.** Blueshift’s unaudited `solana_falcon512` verifies onchain. Rust verification tests use PQClean through `pqcrypto-falcon`. The SDK uses the Falcon reference C implementation through `falcon512-js` WebAssembly after passing the Prompt 1 cross-test. [Credits](CREDITS.md)
 - **Domain-separated, replay-proof messages.** Every Falcon-signed message uses the exact format below. Falcon signatures are non-deterministic: never dedupe by signature, always by nonce.
 - **Devnet only.** Scanner may read mainnet (read-only). No mainnet transactions, ever. Scripts refuse to run against mainnet.
 - **Secrets:** Falcon secret keys and Solana keypairs never in the repo. `.env.example` with blanks only. RPC keys only server-side.
@@ -52,7 +52,7 @@ Pin toolchain versions in PROGRESS.md on day 1 (Rust, Solana CLI/Agave, Anchor, 
 ### Message format v1 (`docs/MESSAGE_FORMAT.md` must match the code byte for byte)
 
 ```
-"Candado_V1\0"            12 bytes  domain tag
+"Candado_V1\0\0"          12 bytes  domain tag
 cluster_genesis_hash       32 bytes  (devnet genesis hash; stops cross-cluster replay)
 Candado_program_id        32 bytes
 vault                      32 bytes  vault PDA
@@ -61,7 +61,7 @@ action                      1 byte   enum: 0 INIT, 1 UPGRADE, 2 SET_PROGRAM_AUTH
                                      7 ROTATE_FALCON, 8 ROTATE_OWNER, 9 INIT_RECOVERY, 10 CANCEL_RECOVERY
 nonce                       8 bytes  u64 LE, must equal vault.nonce; incremented on success
 expiry_slot                 8 bytes  u64 LE, tx rejected after this slot
-args_hash                  32 bytes  sha256 of the action's canonical args (Borsh) || every account key the action touches, in instruction order
+args_hash                  32 bytes  sha256 of the canonical inputs || ordered account keys (MESSAGE_FORMAT.md)
 ```
 
 Total 157 bytes. The program rebuilds this message from instruction data and accounts; the client never sends the message itself, only the signature.
@@ -81,18 +81,18 @@ Total 157 bytes. The program rebuilds this message from instruction data and acc
 | `create_vault(vault_id, falcon_pubkey[897], recovery_delay, label)` | owner | Stores prepared key, status Pending. Pubkey (897 B) is sent in its own tx because it won't fit with a signature in a legacy tx |
 | `activate_vault(falcon_sig)` | owner + Falcon over `INIT` | Proof of possession. Status → Active. Nonce 0 → 1 |
 | `register_authority(kind)` | owner | Checks on-chain that the asset's authority **already equals** the vault signer PDA (user moved it with loader `SetAuthority` / SPL `set_authority`); records it. No Falcon needed: it moves nothing |
-| `upgrade_program(falcon_sig, expiry)` | owner + Falcon `UPGRADE` | CPI to BPF Upgradeable Loader `upgrade` with vault signer PDA. args_hash covers program, programdata, buffer, spill |
+| `upgrade_program(falcon_sig, expiry)` | owner + Falcon `UPGRADE` | CPI to BPF Upgradeable Loader `upgrade` with the vault signer PDA. The approval includes the buffer payload digest, program, ProgramData, buffer and spill address. |
 | `set_program_authority(new, falcon_sig, expiry)` | owner + Falcon | Moves an upgrade authority out (or to `None` = immutable, explicit flag) |
 | `mint_to(amount, falcon_sig, expiry)` | owner + Falcon | SPL Token / Token-2022 `mint_to` signed by vault signer |
 | `set_mint_authority(kind, new, falcon_sig, expiry)` | owner + Falcon | Mint or freeze authority out of the vault |
 | `transfer_sol(amount, to, falcon_sig, expiry)` / `transfer_token(...)` | owner + Falcon | Treasury use-case |
-| `rotate_falcon_key` | owner + Falcon (old key) over `ROTATE_FALCON` including new key hash; new key staged then activated with a PoP from the new key | Two txs |
+| `rotate_falcon_key` | owner + current Falcon authorize the staged key hash | Three transactions stage, authorize and activate the new key with proof of possession. |
 | `rotate_owner(new_owner)` | owner + Falcon | |
 | `init_recovery(new_owner, falcon_sig, expiry)` | **Falcon only** (any fee payer) | Sets `pending_recovery` with `eta = now + recovery_delay`. Emits an event |
-| `cancel_recovery` | owner (Ed25519) | Stops a recovery started by someone who stole the Falcon key |
-| `complete_recovery` | anyone, after eta | owner := new_owner. Clears pending |
+| `cancel_recovery` | current owner before eta | Cancels the recovery and advances the authorization nonce |
+| `complete_recovery` | anyone, at or after eta | Sets the new owner, clears the pending recovery, and advances the authorization nonce |
 
-While a recovery is pending, dual-signed actions are still allowed (the owner may be legitimately active) but the UI shows a red banner. Every successful Falcon-verified action increments `nonce`. Emit events for every action. Named errors (`BadFalconSignature`, `StaleNonce`, `Expired`, `WrongAuthority`, `NotActive`, `RecoveryNotReady`, ...).
+Dual-signed asset actions remain available while recovery is pending. Owner rotation and activation of a replacement Falcon key wait for recovery to resolve. The UI shows a warning during recovery. Every successful Falcon-verified action increments `nonce`. Recovery cancellation and completion also retire the previous authorization nonce. Emit events for every action and use named errors.
 
 **Compute:** set the CU limit with ComputeBudget in the SDK (400k). Measure and record real numbers in PROGRESS.md.
 

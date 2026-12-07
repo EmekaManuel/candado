@@ -1,6 +1,6 @@
 /** Instructions for other programs used by the flows: upgradeable loader and SPL Token. */
 import { AccountMeta, Connection, Keypair, PublicKey, SYSVAR_RENT_PUBKEY, SystemProgram, TransactionInstruction } from "@solana/web3.js";
-import { concat, u32le, u64le } from "./bytes.js";
+import { concat, sha256, u32le, u64le } from "./bytes.js";
 import { BPF_LOADER_UPGRADEABLE, TOKEN_PROGRAM_ID } from "./constants.js";
 import { programDataAddress } from "./pda.js";
 
@@ -15,6 +15,17 @@ export const setBufferAuthorityIx = (buffer: PublicKey, current: PublicKey, next
     { pubkey: next, isSigner: false, isWritable: false }], u32le(4));
 
 export const BUFFER_HEADER_LEN = 37; // u32 tag + Option<Pubkey>
+
+/** SHA-256 of the complete payload returned by this RPC. Prefer hashing the reviewed ELF locally. */
+export async function readUpgradeBufferHash(connection: Connection, buffer: PublicKey): Promise<Uint8Array> {
+  const account = await connection.getAccountInfo(buffer, "confirmed");
+  if (!account?.owner.equals(BPF_LOADER_UPGRADEABLE) || account.data.length <= BUFFER_HEADER_LEN ||
+      account.data.readUInt32LE(0) !== 1 || account.data[4] !== 1) {
+    throw new Error("Expected an initialized upgradeable loader buffer with an authority and payload");
+  }
+  return sha256(account.data.subarray(BUFFER_HEADER_LEN));
+}
+
 /** Instructions to create + initialize a buffer account of `elfLen` bytes owned by the loader. */
 export async function createBufferIxs(connection: Connection, payer: PublicKey, buffer: PublicKey, authority: PublicKey, elfLen: number) {
   const space = BUFFER_HEADER_LEN + elfLen;

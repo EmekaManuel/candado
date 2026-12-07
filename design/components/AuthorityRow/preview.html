@@ -1,0 +1,18 @@
+<!-- @dsCard group="Scan" height=291 -->
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>AuthorityRow — preview</title></head>
+<body>
+<div id="root" class="cd-stage-wide"></div>
+<script>
+  var C = window.Candado, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(
+    h('div', { className: 'cd-list' },
+      h('div', { className: 'cd-list-head' }, h('span', { className: 'cd-label' }, '3 authorities'), h('span', { className: 'cd-eyebrow' }, 'mainnet')),
+      h(C.AuthorityRow, { kind: 'Upgrade authority', status: 'exposed', address: '9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin', reason: 'A single Ed25519 key can replace this program\u2019s code.', action: h(C.Button, { size: 'md', icon: 'lock' }, 'Lock') }),
+      h(C.AuthorityRow, { kind: 'Mint authority', title: 'USDX', status: 'partial', address: 'SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf', reason: '3 of 5 Ed25519 signers can mint.', action: h(C.Button, { size: 'md', variant: 'secondary' }, 'Review') }),
+      h(C.AuthorityRow, { kind: 'Freeze authority', title: 'USDX', status: 'immutable', reason: 'Removed. Nobody can freeze accounts.' }))
+  );
+</script>
+</body>
+</html>

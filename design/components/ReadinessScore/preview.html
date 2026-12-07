@@ -1,0 +1,16 @@
+<!-- @dsCard group="Status" height=516 -->
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>ReadinessScore — preview</title></head>
+<body>
+<div id="root" class="cd-stage"></div>
+<script>
+  var C = window.Candado, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(
+    h(React.Fragment, null,
+      h('div', { className: 'cd-panel' }, h(C.ReadinessScore, { score: 12, summary: '1 of 2 authorities is a single Ed25519 key.' })),
+      h('div', { className: 'cd-panel' }, h(C.ReadinessScore, { score: 100, summary: 'Every authority is held by Candado or removed.' })))
+  );
+</script>
+</body>
+</html>

@@ -5,8 +5,8 @@
  */
 import {
   AuthorityKind, CandadoTxError, DEVNET_RPC, MAINNET_PUBLIC_RPC, cancelRecovery, completeRecovery, createAndActivateVault, encryptFalconKey,
-  explorerAddress, explorerTx, FalconKeypair, fetchVault, lockMint, lockProgram, mintTo, NoFalconSigner, PROGRAM_ID,
-  rotateOwner, sendTx, setProgramAuthority, simulateFalconAction, startRecovery, TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID, toHex,
+  explorerAddress, explorerTx, FalconKeypair, fetchVault, lockMint, lockProgram, mintTo, NoFalconSigner, readUpgradeBufferHash,
+  rotateOwner, sendTx, setProgramAuthority, sha256, simulateFalconAction, startRecovery, TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID, toHex,
   transferSol, transferToken, upgradeProgram, upgradeProgramSpec, vaultSignerAddress, writeBufferForVault,
   type SentTx,
 } from "@candado/sdk";
@@ -107,29 +107,33 @@ lock.command("mint <mint>")
 // ------------------------------------------------------------------------------------ upgrade
 program.command("upgrade <programId>")
   .description("upgrade a locked program: owner (Ed25519) + Falcon-512")
-  .option("--so <file>", "new program ELF: written to a buffer owned by the vault signer first")
+  .option("--so <file>", "reviewed program ELF: hashed locally and written to a new buffer if none is supplied")
   .option("--buffer <address>", "existing buffer whose authority is already the vault signer")
-  .option("--without-falcon", "demo: try with a junk Falcon signature (simulated; must be rejected onchain)")
+  .option("--without-falcon", "simulate signature rejection against an existing --buffer")
   .action(async (id: string, o: { so?: string; buffer?: string; withoutFalcon?: boolean }) => {
     const c = await ctx(g());
     const v = resolveVault(g(), c.payer.publicKey), prog = pk(id, "program id");
     let buffer = o.buffer ? pk(o.buffer, "buffer") : undefined;
-    if (o.withoutFalcon) {
-      // Any buffer address works for the demo: the program rejects the signature before touching it.
-      const spec = upgradeProgramSpec({ owner: c.wallet.publicKey, vault: v, program: prog, buffer: buffer ?? PROGRAM_ID });
-      const sim = await simulateFalconAction(c, spec, new NoFalconSigner());
-      if (sim.ok) { console.error("UNEXPECTED: upgrade without a valid Falcon signature was accepted"); process.exit(2); }
-      console.log(`try without Falcon -> rejected onchain: ${sim.errorName ?? "error"} (owner Ed25519 signature alone is not enough)`);
-      return;
-    }
-    if (!buffer) {
-      if (!o.so) throw new Error("give --so <file> or --buffer <address>");
-      const elf = readFileSync(o.so);
+    const elf = o.so ? readFileSync(o.so) : undefined;
+    if (o.withoutFalcon && !buffer) throw new Error("give --buffer <address> for the read-only simulation");
+    if (!buffer && !elf) throw new Error("give --so <file> or --buffer <address>");
+    const falcon = o.withoutFalcon ? new NoFalconSigner() : await loadFalcon(g());
+    if (!buffer && elf) {
       buffer = await writeBufferForVault(c, { vault: v, elf, onProgress: (d, t) => process.stderr.write(`\rwriting buffer ${d}/${t}`) });
       process.stderr.write(`\nbuffer ${buffer.toBase58()} (authority: vault signer)\n`);
     }
-    const falcon = await loadFalcon(g());
-    report(`upgraded ${id} (owner Ed25519 + Falcon-512)`, await upgradeProgram(c, { vault: v, program: prog, buffer, falcon }));
+    if (!buffer) throw new Error("upgrade buffer was not created");
+    const bufferHash = elf ? sha256(elf) : await readUpgradeBufferHash(c.connection, buffer);
+    console.log(`  buffer SHA-256 ${toHex(bufferHash)} (${elf ? "local ELF" : "RPC buffer"})`);
+    if (o.withoutFalcon) {
+      const spec = upgradeProgramSpec({ owner: c.wallet.publicKey, vault: v, program: prog, buffer, bufferHash });
+      const sim = await simulateFalconAction(c, spec, falcon);
+      if (sim.ok) { console.error("UNEXPECTED: upgrade without a valid Falcon signature was accepted"); process.exit(2); }
+      if (sim.errorName !== "BadFalconSignature") throw new Error(`upgrade simulation did not reach Falcon verification (${sim.errorName ?? "unknown error"})`);
+      console.log(`try without Falcon -> rejected onchain: ${sim.errorName}`);
+      return;
+    }
+    report(`upgraded ${id} (owner Ed25519 + Falcon-512)`, await upgradeProgram(c, { vault: v, program: prog, buffer, bufferHash, falcon }));
   });
 
 program.command("unlock <programId>")
@@ -177,7 +181,7 @@ recover.command("start <newOwner>").description("Falcon key only; your keypair j
   const st = await fetchVault(c.connection, v);
   if (st?.pendingRecovery) console.log(`  completes after ${new Date(Number(st.pendingRecovery.etaUnix) * 1000).toISOString()} unless the owner cancels`);
 });
-recover.command("cancel").description("owner (Ed25519) cancels a pending recovery").action(async () => {
+recover.command("cancel").description("current owner cancels recovery before its deadline").action(async () => {
   const c = await ctx(g());
   report("recovery cancelled", await cancelRecovery(c, { vault: resolveVault(g(), c.payer.publicKey) }));
 });

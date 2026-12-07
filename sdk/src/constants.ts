@@ -70,4 +70,5 @@ export const ERROR_NAMES = [
   "RecoveryNotReady", "BadFalconPubkey", "RecoveryDelayTooShort", "NotOwner", "InvalidAuthorityKind",
   "ImmutableFlagMismatch", "NotUpgradeableProgram", "WrongProgramData", "NotAMint",
   "RecoveryAlreadyPending", "NoPendingRecovery", "StagedKeyNotAuthorized",
+  "InvalidUpgradeBuffer", "RecoveryWindowClosed", "RecoveryDelayOverflow", "InvalidNewOwner",
 ] as const;

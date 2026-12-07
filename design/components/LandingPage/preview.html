@@ -1,0 +1,142 @@
+<!-- @dsCard group="Screens" height=7131 -->
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>LandingPage — preview</title></head>
+<body>
+<div id="root"></div>
+<script>
+  var C = window.Candado, h = React.createElement;
+
+  function Sec(p) { return h('section', { id: p.id }, h('div', { className: 'cd-site-in' }, p.children)); }
+  function Head(p) { return h('div', { className: 'cd-sec-head' }, h('span', { className: 'cd-eyebrow' }, p.eyebrow), h('h2', { className: 'cd-h2' }, p.title, p.em ? h('em', null, ' ' + p.em) : null), p.lead ? h('p', { className: 'cd-lead', style: { fontSize: 17, lineHeight: '28px' } }, p.lead) : null); }
+  function Tile(p) { return h('span', { className: 'cd-tile cd-tone-' + p.tone }, h(C.Icon, { name: p.icon, size: 16, strokeWidth: 1.8 })); }
+  var code = [
+    h('span', { key: 1, className: 'k' }, 'import'), ' { Candado } ', h('span', { key: 2, className: 'k' }, 'from'), ' ', h('span', { key: 3, className: 's' }, '"@candado/sdk"'), ';\n\n',
+    h('span', { key: 4, className: 'k' }, 'const'), ' candado = ', h('span', { key: 5, className: 'k' }, 'new'), ' ', h('span', { key: 6, className: 'f' }, 'Candado'), '({ connection, wallet, falconKey });\n\n',
+    h('span', { key: 7, className: 'c' }, '// Move an upgrade authority into a vault'), '\n',
+    h('span', { key: 8, className: 'k' }, 'const'), ' vault = ', h('span', { key: 9, className: 'k' }, 'await'), ' candado.', h('span', { key: 10, className: 'f' }, 'lockProgram'), '(programId);\n\n',
+    h('span', { key: 11, className: 'c' }, '// Upgrades now need Ed25519 + Falcon-512, checked onchain'), '\n',
+    h('span', { key: 12, className: 'k' }, 'await'), ' candado.', h('span', { key: 13, className: 'f' }, 'upgradeProgram'), '({ vault, buffer });'
+  ];
+  var faq = [
+    ['Does Candado replace Solana’s recovery keys?', 'No. Solana’s plan adds backup keys for user accounts through a native program planned for 2027. Candado protects protocol keys (upgrade, mint and treasury authorities) today, and is designed to sit alongside that program when it ships.'],
+    ['Why Falcon-512?', 'It has the smallest signatures of the post-quantum schemes in Solana’s plan: 666 bytes, against 2,420 for ML-DSA-44 and 7,856 for SLH-DSA. That fits in a normal transaction, and an onchain verifier already exists.'],
+    ['Do I need a new wallet?', 'No. You keep signing with the wallet you already use. Candado adds a Falcon key that the app or CLI holds, encrypted, on your machine.'],
+    ['What if I lose my Falcon key?', 'Back it up like a seed phrase. Without it the vault can’t act: that is the cost of a real second lock. A production version would use a hardware or multi-party signer.'],
+    ['Can I use it with real funds?', 'Not yet. Candado runs on devnet and has not been audited, and nor has the Falcon verifier it uses. We say so on every page.']
+  ];
+  ReactDOM.createRoot(document.getElementById('root')).render(
+    h('div', { className: 'cd-lp' },
+      h(C.SiteHeader, null),
+      h('section', { className: 'cd-hero' },
+        h('div', { className: 'cd-hero-grid' }),
+        h('div', { className: 'cd-site-in cd-hero-in' },
+          h('a', { className: 'cd-pill', href: '#' }, h('b', null, 'New'), 'Built for the Quantum Solana hackathon', h(C.Icon, { name: 'arrowRight', size: 13 })),
+          h('h1', { className: 'cd-h1' }, 'Quantum-proof the keys', h('br'), h('em', null, 'that control Solana.')),
+          h('p', { className: 'cd-lead' }, 'Candado adds a Falcon-512 second lock to program upgrade authorities, mint authorities and treasuries. Every sensitive action needs your wallet and a post-quantum signature, verified onchain.'),
+          h('div', { className: 'cd-hero-cta' }, h(C.Button, { icon: 'search', kbd: '⌘K' }, 'Scan a program'), h(C.Button, { variant: 'secondary' }, 'Read the threat model')),
+          h('div', { className: 'cd-hero-note' }, ['Live on devnet', 'Open source, MIT', 'Works with your current wallet'].map(function (t) { return h('span', { key: t }, h(C.Icon, { name: 'check', size: 14 }), t); })),
+          h('div', { className: 'cd-window' },
+            h('div', { className: 'cd-window-bar' }, h('i'), h('i'), h('i'), h('span', null, 'candado.app/scan')),
+            h('div', { className: 'cd-window-body' },
+              h('div', { style: { display: 'flex', flexDirection: 'column', gap: 16 } },
+                h('div', { className: 'cd-panel' }, h(C.ReadinessScore, { score: 100, summary: 'Every authority is held by Candado or removed.' })),
+                h('div', { className: 'cd-list' },
+                  h(C.AuthorityRow, { kind: 'Upgrade authority', status: 'locked', reason: 'Ed25519 + Falcon-512' }),
+                  h(C.AuthorityRow, { kind: 'Mint authority', status: 'locked', reason: 'Ed25519 + Falcon-512' }))),
+              h('div', { style: { display: 'flex', flexDirection: 'column', gap: 16 } },
+                h(C.SignatureCheck, { title: 'Upgrade beacon to v2', cu: 181204, rows: [
+                  { scheme: 'Ed25519', role: 'Owner wallet', state: 'verified', detail: 'Signed by 9xQe…VFin' },
+                  { scheme: 'Falcon-512', role: 'Post-quantum key', state: 'verified', detail: 'Checked by the Candado program' }] }),
+                h(C.TxResult, { ok: true, title: 'beacon upgraded to v2', detail: 'Both locks verified.', signature: '5vR8kTq2Lm9XcYb4nWd7Hs1Je3gPa6uZo2iFt8VxQyBr' }),
+                h(C.TxResult, { ok: false, title: 'Upgrade without Falcon', detail: 'BadFalconSignature · nothing changed', signature: '3kPq7Wm2Xn9cVb5Lr8Ty1Hd4Js6gUa2zEo7iQs3NfRt' })))))),
+      h('div', { style: { padding: '0 0 64px' } }, h('div', { className: 'cd-site-in' }, h('div', { className: 'cd-strip' },
+        ['FALCON-512 (FN-DSA)', 'SOLANA_FALCON512', 'PQCLEAN', 'ANCHOR', 'SOLANA DEVNET'].map(function (t) { return h('span', { key: t }, h(C.Icon, { name: 'lattice', size: 13 }), t); })))),
+      h(Sec, { id: 'problem' },
+        h(Head, { eyebrow: '01 / The gap', title: 'Solana’s plan protects your wallet.', em: 'Who protects the keys that control everyone’s?', lead: 'Most upgrade and mint authorities are a single Ed25519 key, the kind of signature a large quantum computer is expected to break. Steal one, and you don’t drain one wallet: you drain every user of the protocol.' }),
+        h('div', { className: 'cd-bento' },
+          [['upload', 'Upgrade authorities', 'One key can replace a program’s code, and with it every account the program controls.'],
+           ['coins', 'Mint authorities', 'One key can print unlimited supply of a token thousands of people hold.'],
+           ['lattice', 'Treasuries', 'One key can move a protocol’s reserves in a single transaction.']].map(function (b) {
+            return h('div', { key: b[1] }, h('div', { className: 'cd-row', style: { justifyContent: 'space-between' } }, h(Tile, { tone: 'exposed', icon: b[0] }), h(C.StatusBadge, { status: 'exposed' })), h('div', { style: { flex: 1 } }), h('h3', { className: 'cd-h3' }, b[1]), h('p', { className: 'cd-muted cd-flush' }, b[2]));
+          }))),
+      h(Sec, { id: 'how' },
+        h(Head, { eyebrow: '02 / How it works', title: 'Four steps.', em: 'No new wallet, no migration of user funds.' }),
+        h('div', { className: 'cd-steps4' },
+          [['01', 'Scan', 'Paste a program, mint or wallet. See every authority it depends on and how exposed each one is.', h('div', { style: { display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'flex-start' } }, h(C.StatusBadge, { status: 'exposed' }), h(C.StatusBadge, { status: 'partial' }), h(C.StatusBadge, { status: 'immutable' }))],
+           ['02', 'Lock', 'Move the authority into a Candado vault with two wallet approvals and a Falcon key.', h(C.Logo, { size: 56, wordmark: false })],
+           ['03', 'Use', 'Upgrade, mint or transfer as before. Each action now needs your wallet and your Falcon key.', h('div', { style: { display: 'flex', flexDirection: 'column', gap: 8 } }, h('span', { className: 'cd-row' }, h('span', { className: 'cd-tl-dot cd-tone-locked' }, h(C.Icon, { name: 'check', size: 12, strokeWidth: 2.4 })), h('span', { className: 'cd-mono' }, 'Ed25519')), h('span', { className: 'cd-row' }, h('span', { className: 'cd-tl-dot cd-tone-locked' }, h(C.Icon, { name: 'check', size: 12, strokeWidth: 2.4 })), h('span', { className: 'cd-mono' }, 'Falcon-512')))],
+           ['04', 'Recover', 'If Ed25519 ever breaks, your Falcon key alone takes back control after a public delay.', h('span', { className: 'cd-mono', style: { fontSize: 40, lineHeight: '44px', letterSpacing: '-0.04em', overflow: 'visible' } }, '00:42')]].map(function (s) {
+            return h('div', { key: s[0], className: 'cd-step4' }, h('div', { className: 'cd-step4-art' }, s[3]), h('span', { className: 'cd-eyebrow' }, s[0]), h('h3', { className: 'cd-h3' }, s[1]), h('p', { className: 'cd-body-sm cd-muted cd-flush' }, s[2]));
+          }))),
+      h(Sec, { id: 'security' },
+        h('div', { className: 'cd-split' },
+          h('div', null,
+            h(Head, { eyebrow: '03 / Two locks', title: 'Two signatures.', em: 'One of them is quantum-safe.' }),
+            h('ul', { className: 'cd-bullets' }, [
+              'Ed25519 stays, so wallets, explorers and tooling keep working.',
+              'Falcon-512 is verified inside the program, not by a server you have to trust.',
+              'Every signature binds the cluster, program, vault, nonce, expiry and every account the action touches.',
+              'Swap an account, replay a signature or skip Falcon, and the program rejects the transaction.'
+            ].map(function (t, i) { return h('li', { key: i }, h(C.Icon, { name: 'check', size: 16 }), t); }))),
+          h('div', { style: { display: 'flex', flexDirection: 'column', gap: 16 } },
+            h(C.SignatureCheck, { title: 'Mint 1,000 USDX', cu: 179446, rows: [
+              { scheme: 'Ed25519', role: 'Owner wallet', state: 'verified' },
+              { scheme: 'Falcon-512', role: 'Post-quantum key', state: 'verified', detail: 'Nonce 7 · expires slot 331,204,880' }] }),
+            h(C.SignatureCheck, { title: 'Same signature, different destination', rows: [
+              { scheme: 'Ed25519', role: 'Owner wallet', state: 'verified' },
+              { scheme: 'Falcon-512', role: 'Post-quantum key', state: 'failed', detail: 'Account list changed · BadFalconSignature' }] })))),
+      h(Sec, { id: 'specs' },
+        h(Head, { eyebrow: '04 / Under the hood', title: 'Real post-quantum verification,', em: 'onchain, today.' }),
+        h('div', { className: 'cd-specs' },
+          [['≈180k', 'compute units per Falcon-512 check, with the key pre-processed in the vault'],
+           ['666 B', 'Falcon-512 signature: fits in an ordinary Solana transaction'],
+           ['157 B', 'domain-separated message: tag, cluster, program, vault, action, nonce, expiry, accounts'],
+           ['0', 'new wallets to install: your Ed25519 wallet signs as usual']].map(function (s) {
+            return h('div', { key: s[0] }, h('span', { className: 'v' }, s[0]), h('span', { className: 'cd-body-sm cd-muted' }, s[1]));
+          })),
+        h('p', { className: 'cd-body-sm cd-muted', style: { marginTop: 14 } }, 'Compute figure from the solana_falcon512 verifier’s published benchmarks; Candado reports measured values for every transaction.')),
+      h(Sec, { id: 'roadmap' },
+        h(Head, { eyebrow: '05 / Timing', title: 'Ready before the network is.', em: 'Useful after it gets there.', lead: 'Solana’s post-quantum plan sets targets for 2027. Protocol keys are exposed now, and they are the biggest prize.' }),
+        h('div', { className: 'cd-road' },
+          [['Sep 2026', 'Transaction v1 live', 'Up to 4,096-byte transactions for post-quantum payloads.'],
+           ['Now', 'Candado', 'Protect upgrade, mint and treasury keys on devnet.', 'now'],
+           ['Q1 2027', 'Recovery-key program', 'Planned native backup keys for user accounts.'],
+           ['31 Mar 2027', 'Asset security target', 'Post-quantum protection for assets on mainnet.'],
+           ['End 2027', 'Quantumglow', 'Target for post-quantum consensus.']].map(function (r) {
+            return h('div', { key: r[1], className: r[3] || '' }, h('span', { className: 'cd-eyebrow' }, r[0]), h('h3', { className: 'cd-h3' }, r[1]), h('p', { className: 'cd-body-sm cd-muted cd-flush' }, r[2]));
+          })),
+        h('p', { className: 'cd-body-sm cd-muted', style: { marginTop: 24 } }, 'Dates from the Solana Foundation’s post-quantum plan, December 2026.')),
+      h(Sec, { id: 'threats' },
+        h(Head, { eyebrow: '06 / Threat model', title: 'What an attacker can do.', em: 'And what they can’t.' }),
+        h('table', { className: 'cd-table' },
+          h('thead', null, h('tr', null, h('th', null, 'Attacker has'), h('th', null, 'Outcome'), h('th', { style: { width: 170 } }, 'Result'))),
+          h('tbody', null, [
+            ['Your Ed25519 key (theft today, or a quantum break later)', 'Can’t act: every action also needs Falcon-512.', 'locked'],
+            ['Your Falcon key only', 'Can start a recovery. You see it and cancel during the delay.', 'partial'],
+            ['An old signature', 'Rejected: nonce, expiry, cluster, program and vault are all signed.', 'locked'],
+            ['Both keys', 'Full control, as with any two-of-two.', 'exposed']
+          ].map(function (r, i) { return h('tr', { key: i }, h('td', null, r[0]), h('td', { className: 'cd-muted' }, r[1]), h('td', null, h(C.StatusBadge, { status: r[2], label: r[2] === 'locked' ? 'Blocked' : r[2] === 'partial' ? 'Delayed, vetoable' : 'Not protected' }))); })))),
+      h(Sec, { id: 'developers' },
+        h('div', { className: 'cd-split' },
+          h(C.CodeBlock, { filename: 'lock.ts' }, code),
+          h('div', null,
+            h(Head, { eyebrow: '07 / Developers', title: 'Lock a program', em: 'in a few lines.' }),
+            h('ul', { className: 'cd-bullets' }, ['TypeScript SDK for Node and the browser', 'CLI: candado scan, lock, upgrade, recover', 'Byte-for-byte message spec with test vectors', 'Anchor program on devnet, MIT licensed'].map(function (t) { return h('li', { key: t }, h(C.Icon, { name: 'check', size: 16 }), t); })),
+            h('div', { className: 'cd-row', style: { marginTop: 24 } }, h(C.Button, null, 'Read the docs'), h(C.Button, { variant: 'secondary', icon: 'external' }, 'View on GitHub'))))),
+      h(Sec, { id: 'faq' },
+        h(Head, { eyebrow: '08 / FAQ', title: 'Questions, answered plainly.' }),
+        h('div', { className: 'cd-faq' }, faq.map(function (q, i) { return h('details', { key: i, open: i === 0 }, h('summary', null, q[0]), h('p', null, q[1])); }))),
+      h('section', { style: { borderTop: 0, paddingTop: 0 } }, h('div', { className: 'cd-site-in' },
+        h('div', { className: 'cd-cta' },
+          h('div', { className: 'cd-hero-grid' }),
+          h('div', { style: { position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 20 } },
+            h(C.Logo, { size: 48, wordmark: false }),
+            h('h2', { className: 'cd-h2' }, 'Lock the keys that matter most.'),
+            h('p', { className: 'cd-lead', style: { fontSize: 17 } }, 'Scan your program in ten seconds. Lock it in two minutes.'),
+            h('div', { className: 'cd-hero-cta' }, h(C.Button, { icon: 'search', kbd: '⌘K' }, 'Scan a program'), h(C.Button, { variant: 'secondary' }, 'View on GitHub')))))),
+      h(C.SiteFooter, null)));
+
+</script>
+</body>
+</html>

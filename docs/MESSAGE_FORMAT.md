@@ -16,7 +16,7 @@ Machine-readable vectors: [`message-vectors.json`](message-vectors.json). The SD
 | 44 | 32 | program id | the Candado program |
 | 76 | 32 | vault | vault PDA address |
 | 108 | 1 | action | see table below |
-| 109 | 8 | nonce | u64 little-endian; must equal `vault.nonce`; incremented only after success |
+| 109 | 8 | nonce | u64 little-endian. Must equal the current vault nonce. Successful authorization or recovery finalization advances it. |
 | 117 | 8 | expiry_slot | u64 little-endian; rejected when `current slot > expiry_slot` |
 | 125 | 32 | args_hash | `sha256( borsh_args || account_key_1 || account_key_2 || ... )` |
 
@@ -43,9 +43,9 @@ Machine-readable vectors: [`message-vectors.json`](message-vectors.json). The SD
 
 ### args_hash
 
-`sha256` over the concatenation of (a) the action's canonical Borsh-encoded arguments and (b) the 32-byte key of
-**every account the instruction lists, in instruction order**. Binding the account list stops a valid signature
-being replayed against swapped accounts (for example a different destination).
+`sha256` over the action's canonical inputs followed by the 32-byte account keys listed below, in order.
+Canonical inputs include Borsh instruction arguments and the designated values derived from onchain accounts.
+Binding the inputs and account keys scopes the signature to the approved action.
 
 Sysvars, the system program and the upgradeable loader are not hashed (they are fixed by address
 constraints); the token program **is** hashed, because SPL Token vs Token-2022 changes what the action does.
@@ -53,13 +53,12 @@ constraints); the token program **is** hashed, because SPL Token vs Token-2022 c
 | Action | Instruction | Canonical args (bytes, in order) | Account keys (in order) |
 | --- | --- | --- | --- |
 | 0 INIT | `activate_vault` | none | owner, vault |
-| 1 UPGRADE | `upgrade_program` | none | owner, vault, vault_signer, program, program_data, buffer, spill |
+| 1 UPGRADE | `upgrade_program` | SHA-256 of the full loader buffer payload (32 bytes, derived from account data) | owner, vault, vault_signer, program, program_data, buffer, spill |
 | 2 SET_PROGRAM_AUTHORITY | `set_program_authority` | `make_immutable` (1 byte, 0/1) | owner, vault, vault_signer, program, program_data, new_authority (only if present) |
 | 3 MINT_TO | `mint_to` | `amount` u64 LE | owner, vault, vault_signer, mint, to, token_program |
 | 4 SET_MINT_AUTHORITY | `set_mint_authority` | `kind` (1 = mint, 2 = freeze) then Borsh `Option<Pubkey>` (`00`, or `01` + 32 bytes) | owner, vault, vault_signer, mint, token_program |
 | 5 TRANSFER_SOL | `transfer_sol` | `amount` u64 LE (lamports) | owner, vault, vault_signer, to |
 | 6 TRANSFER_TOKEN | `transfer_token` | `amount` u64 LE (base units) | owner, vault, vault_signer, mint, from, to, token_program |
-
 | 7 ROTATE_FALCON (approve, signed by the OLD key) | `rotate_falcon_key` | `sha256(new_falcon_pubkey)` (32) then `00` | owner, vault, staged_key |
 | 7 ROTATE_FALCON (possession, signed by the NEW key) | `activate_rotated_key` | `sha256(new_falcon_pubkey)` (32) then `01` | owner, vault, staged_key |
 | 8 ROTATE_OWNER | `rotate_owner` | `new_owner` (32) | owner, vault |
@@ -71,12 +70,18 @@ constraints); the token program **is** hashed, because SPL Token vs Token-2022 c
 old-key approval and the new-key proof of possession from ever being interchangeable. The instruction data of every Falcon action is
 `discriminator || args (Borsh) || nonce u64 || expiry_slot u64 || falcon_sig [666]`.
 
+For UPGRADE, the loader buffer is validated before the program hashes all bytes after the 37-byte loader v3
+header, including any trailing bytes. The digest is part of `args_hash`. Instruction data stays unchanged.
+Signing clients must adopt the new upgrade preimage together with the hardened program. The browser hashes
+the bundled ELF locally. In the CLI, supply the reviewed ELF with `--so`, including when reusing `--buffer`.
+
 ## Cluster genesis hash
 
 The program learns the genesis hash from a **hard-coded constant selected by a cargo feature** (`devnet`, the only
 supported cluster; building with no cluster feature is a compile error). Alternatives considered: passing the hash in
 and comparing (adds nothing, since the program cannot verify it), or storing it per vault (a creator could store the
-wrong cluster). A constant means a binary built for devnet can only ever accept devnet-signed messages.
+wrong cluster). The constant fixes the signing domain for this binary. Operators must deploy the correct binary
+and program identity for the cluster. Clients check the RPC-reported genesis hash before writes.
 Devnet: `EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG`.
 
 ## Check order (`verify_falcon`)
@@ -86,6 +91,10 @@ Devnet: `EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG`.
 3. `clock.slot <= expiry_slot`, else `Expired`
 4. rebuild the message, verify the Falcon-512 signature against the vault's prepared key, else `BadFalconSignature`
 5. `vault.nonce += 1`
+
+If a subsequent CPI fails, Solana rolls the nonce increment back with the transaction. Successful recovery
+cancellation and completion also advance the nonce to retire outstanding authorizations. At `u64::MAX` the nonce
+stays exhausted and finalization can still resolve an existing recovery.
 
 ## Signature encoding
 
@@ -119,9 +128,17 @@ e803000000000000                                                  expiry_slot 10
 
 ### Vector 2: TRANSFER_SOL, nonce 7, expiry 123456789
 
-Args are Borsh `u64` amount = 1,000,000 (`40420f0000000000`); accounts `[owner 0x44.., vault 0x33.., destination 0x55..]`.
+Args are Borsh `u64` amount = 1,000,000 (`40420f0000000000`). Accounts are
+`[owner 0x44.., vault 0x33.., vault_signer 0x66.., destination 0x55..]`.
 
 ```
-args_hash = 52f6ca99e121758ac8863ad86eb50dd5f4357b1fdf4878c4fda4025e2ce3281c
-message   = 43616e6461646f5f5631000011111111111111111111111111111111111111111111111111111111111111112222222222222222222222222222222222222222222222222222222222222222333333333333333333333333333333333333333333333333333333333333333305070000000000000015cd5b070000000052f6ca99e121758ac8863ad86eb50dd5f4357b1fdf4878c4fda4025e2ce3281c
+args_hash = a48e8c6925bad1ca3b7e5b2ff13cac3434ef201525e7ddbdcd881b1daa32b441
+message   = 43616e6461646f5f5631000011111111111111111111111111111111111111111111111111111111111111112222222222222222222222222222222222222222222222222222222222222222333333333333333333333333333333333333333333333333333333333333333305070000000000000015cd5b0700000000a48e8c6925bad1ca3b7e5b2ff13cac3434ef201525e7ddbdcd881b1daa32b441
 ```
+
+### Generated corpus
+
+The Rust and TypeScript tests independently build 128 messages and compare the SHA-256 of their concatenation
+to the digest in `message-vectors.json`. For case `i`, a shared xorshift32 stream supplies the domain keys,
+`i % 35` argument bytes, `1 + i % 7` ordered account keys, a sampled nonce, and the expiry. Cases cycle through
+action tags and exercise zero, maximum and sampled nonces. The generator exists only in the tests.

@@ -1,0 +1,16 @@
+<!-- @dsCard group="Scan" height=206 -->
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>AddressInput — preview</title></head>
+<body>
+<div id="root" class="cd-stage-wide"></div>
+<script>
+  var C = window.Candado, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(
+    h(React.Fragment, null,
+      h(C.AddressInput, { label: false, defaultValue: '7Hc2uNqLm9Ve4XsYbRtA1kPw3JdFg8ZoQe5MnUiBvCy', network: 'mainnet' }),
+      h(C.AddressInput, { id: 'b', label: false, defaultValue: 'not-an-address', network: 'devnet', error: 'That isn\u2019t a Solana address. Paste 32\u201344 characters.' }))
+  );
+</script>
+</body>
+</html>

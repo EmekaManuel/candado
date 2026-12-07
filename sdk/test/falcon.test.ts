@@ -3,12 +3,31 @@ import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { Action, buildMessage, decryptFalconKey, encryptFalconKey, FalconKeypair, toHex } from "../src/index.js";
+import { Action, argsHash, buildMessage, decryptFalconKey, encryptFalconKey, FalconKeypair, toHex, u64le } from "../src/index.js";
 
 const fastScrypt = { N: 1 << 10, r: 8, p: 1 }; // tests only
 const RUST_SIGNER = new URL("../../program/signer/target/release/falcon-spike-signer", import.meta.url).pathname;
 
 describe("Falcon signer", () => {
+  it("rejects each pairwise account swap in an ordered message fixture", async () => {
+    const kp = await FalconKeypair.generate();
+    const accounts = Array.from({ length: 7 }, (_, i) => new Uint8Array(32).fill(i + 1));
+    const message = (keys: Uint8Array[]) => buildMessage({
+      vault: accounts[1]!, action: Action.TransferToken, nonce: 6n, expirySlot: 500n,
+      argsHash: argsHash(u64le(500), keys),
+    });
+    const original = message(accounts);
+    const signature = await kp.sign(original);
+    expect(kp.verify(original, signature)).toBe(true);
+    for (let left = 0; left < accounts.length; left++) {
+      for (let right = left + 1; right < accounts.length; right++) {
+        const swapped = accounts.slice();
+        [swapped[left], swapped[right]] = [swapped[right]!, swapped[left]!];
+        expect(kp.verify(message(swapped), signature), `accounts ${left} and ${right}`).toBe(false);
+      }
+    }
+  });
+
   it("produces 666-byte, 0x39-header, zero-padded signatures that verify", async () => {
     const kp = await FalconKeypair.generate();
     expect(kp.publicKey.length).toBe(897);
