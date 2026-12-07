@@ -21,3 +21,6 @@ test-ledger/
 *.so
 .DS_Store
 *.key.json
+.vercel
+.env*
+!.env.example

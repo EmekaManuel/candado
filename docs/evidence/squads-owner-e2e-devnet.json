@@ -1,0 +1,270 @@
+{
+  "when": "2026-12-07T20:52:44.895Z",
+  "squadsProgram": "SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf",
+  "multisig": "DzHkEAeLECnXM63SrQ63UboNXRemm5vn9VNCUwtm1UGC",
+  "squadsVault": "4GyCxpTKoCdT2JnYU69w6zYh3QKk2LmixDnmc4dWWLdw",
+  "members": [
+    "FYu7PxxQypLwiMM7wqUgSauVCnDyQ4BvGC7qRsjqFakG",
+    "5u1oMREMKEv1ZPZ5zTsR5p9dpujxav6Y4y97jXyatNg3",
+    "EBvMrcQRaqzQC4pa4kJNbhzeg8QRMVZ61mUdoTBz72qy"
+  ],
+  "threshold": 2,
+  "candadoVault": "6WaPJ9UrUKidsqVTTs6866uSzZQMNjRarnhJV4fzmW7U",
+  "vaultSigner": "Frp7NvVsPHWycR2SiQKfmyN1KHRENkx3BcJKKhf1tBdD",
+  "beacon": "DHQncJmc11LD32GsMYWU6uPp3NkTWFdb71Tn5UpuAAG9",
+  "costSol": 0.139220425,
+  "txs": [
+    {
+      "step": "multisig create",
+      "tx": "24FCEGYFM6cpaEZadcXsFjj9wCkZVhJU9vs9ieKM18YtXSWq9cFNzMA6uNx8bnQVphvNrnTWh4BLn8Vto8zK8nvT",
+      "cu": 19770,
+      "size": 519
+    },
+    {
+      "step": "fund Squads vault",
+      "tx": "oFrb25rt4PuwJqyf4vSNkobDdhRM1tnQ8oR1rfWRHAeD8j1K43FhscTT6WBGXJAg1hWo3zs7YjxdxcdFF7tq2cE",
+      "cu": 150,
+      "size": 215
+    },
+    {
+      "step": "create_vault: Squads buffer create (1099 B message)",
+      "tx": "2B5SxA87aq3c3tRqVparWzaSPUTSGaHizH6L4JjephK9CTERVhHHD8E7b3AYHSfRLChBjPSvKXrafwYwakJbHn6N",
+      "cu": 14782,
+      "size": 1215
+    },
+    {
+      "step": "create_vault: Squads buffer extend",
+      "tx": "4oumrWEGCKTrRQ7yqMJKxom7zDXprTMUyFHKfVcVoyvkSfne2JnT4MK8yFhRP6GPkk7U3FMYNAURVqcANBkkTiWJ",
+      "cu": 9451,
+      "size": 644
+    },
+    {
+      "step": "create_vault: vault transaction from buffer",
+      "tx": "3mMv4u635whq5A7vToD5hY1CWQHjjr5iEoJnmQ2mJ9VV23ZupF7mVEQ9SVLQZWQqmbRPpW7Je6jb9TK2XB4vro6M",
+      "cu": 39604,
+      "size": 421
+    },
+    {
+      "step": "create_vault: proposal",
+      "tx": "25kkm7kWHHTb3GCfsacP4kfBJorjfFA73XKdadjXRJZ5VkQiS4vkMzTGENcaJ263oRY765R6hmYXiUZqfYJMiUvs",
+      "cu": 14864,
+      "size": 383
+    },
+    {
+      "step": "create_vault: approve (FYu7…)",
+      "tx": "5oofez9p5nyfSt47yVGuTrQAS8CqC5kkivjjHYYrpvzfYYdpGuQbeiD3CbQnkL7XpCDg5XnrAofY2sseBs3jjfpV",
+      "cu": 8624,
+      "size": 341
+    },
+    {
+      "step": "create_vault: approve (5u1o…)",
+      "tx": "4vUi4hqvj3pBXSxWBPsay4ZNSUnkac7b97HphGmxUvBAjdeVX9o9SnebFqeBxmJ3HUZXKRpPsgv9uDpmBgUbZpS4",
+      "cu": 9493,
+      "size": 341
+    },
+    {
+      "step": "create_vault: execute",
+      "tx": "oMWxpg2rKn3Z6z2ASGjzZCRMNVRuyA6dcRK5zRyaH2iEUT6thYwXCwzndiH7m4L7suVMoAD2ND1m3CXoJwWGtfJ",
+      "cu": 81238,
+      "size": 545
+    },
+    {
+      "step": "activate_vault: Squads buffer create (798 B message)",
+      "tx": "42686aq7KkFAhsmafDjo5TfdK41GiEszMzYYQot7tBEg3qT4mVfSJwSEjTB1AReV2dbdAMQ5MNR8X1gVakcRkLEH",
+      "cu": 14782,
+      "size": 1213
+    },
+    {
+      "step": "activate_vault: vault transaction from buffer",
+      "tx": "52NSWo2GRVbimQDA51o9hcuYarKeXe3qwEKsRFNrJxka8ReTeCQSHKK9M47qymXeCUKGMVwURwSmVkqEBc5xpSGH",
+      "cu": 35629,
+      "size": 421
+    },
+    {
+      "step": "activate_vault: proposal",
+      "tx": "5JpARj4kgsUsGSRCVX2L4cQRejWRe79DmQDVAmpuXxDr9YNDmC4ax5ePckgarpPYMEaaNiQmGKd7b5UzDwZbLJ1F",
+      "cu": 14864,
+      "size": 383
+    },
+    {
+      "step": "activate_vault: approve (FYu7…)",
+      "tx": "4oguTC3MyFSSsx5Nc3YyihMevjBukhZGhvGgUhVm6t4h7FxyHz4iJ257sA7WMK7PB7DfSgymV3CFuDQtF8eKsSth",
+      "cu": 8624,
+      "size": 341
+    },
+    {
+      "step": "activate_vault: approve (5u1o…)",
+      "tx": "4Ws9gWkLQ42akr1BA6gnfQatdvJ6FfFUHJw4xoni83Ht7amRCusVfjdx6iWoFFyw5vZqFvKeHykDoCxj11YKBoss",
+      "cu": 9493,
+      "size": 341
+    },
+    {
+      "step": "activate_vault: execute",
+      "tx": "51SU95qtN4AhqXpuiycnjxFYDz5s4LiZU11kezndPM29tEAM1gBtvR3r6TdP8tNdBbpyp722oyZpio97eVAG3rkC",
+      "cu": 204460,
+      "size": 512
+    },
+    {
+      "step": "SetAuthority beacon -> vault signer",
+      "tx": "xecajgrYaEJuvhq6H1oP76VNVaXL52huvX3pk8kQc44hZotZQFdDCBCE16VC1kNYdDQnrhnyCQKo2wwqEkspdV7",
+      "cu": 2370,
+      "size": 240
+    },
+    {
+      "step": "register_authority: vault transaction",
+      "tx": "f9UmnakvKdg4dr2AAGCGXJrmjrAFpYRc5gN9ZSCqoZiZgFUCJ6jYk5jUzBVFWLsJK9fNzrc3aRZE84BF6fjDXL7",
+      "cu": 38631,
+      "size": 664
+    },
+    {
+      "step": "register_authority: proposal",
+      "tx": "Hat8hjLUNioxBnDL4MhaP6CYW7P7JXLryLZt9qRMvfDroXucLQ888jFUfsVdoGkEPPFeB1jFv6cU1fuaNSQ66pP",
+      "cu": 17864,
+      "size": 383
+    },
+    {
+      "step": "register_authority: approve (FYu7…)",
+      "tx": "2qV2SHVGecMZYiH4AbMtp7rvcuNdnjVLD3WpaeVGMuPbJLGmqjHY5VVnCrKrnRgBWWaoCJky7hiZizFkh9VEWs6B",
+      "cu": 8624,
+      "size": 341
+    },
+    {
+      "step": "register_authority: approve (5u1o…)",
+      "tx": "4PPdU2P1KK8Z5v1shEFX21vAejNiPqob5tdwR9fb9pkp779GpXrBwCG1dx3mubnuWdteopSrDCCUojLNVHrwf5Gd",
+      "cu": 9493,
+      "size": 341
+    },
+    {
+      "step": "register_authority: execute",
+      "tx": "4r7pd4ioqSBsxyNGitRwet1qpqqV1qxG3vXkVKWqkQ78mWv4hJkJGV5ecddK9CFgyWLRLJ9XfcZ2Nvnrhr5dRKyC",
+      "cu": 37730,
+      "size": 677
+    },
+    {
+      "step": "upgrade: Squads buffer create (1030 B message)",
+      "tx": "5aXmGLYSp4k7HguKiZDZHA5UcqoR3KmmJMsvXHVq12LDyuKcYNFyC5dN9LA9TedZbBeyWhidsLMxZXY7g4oNRgVc",
+      "cu": 14782,
+      "size": 1215
+    },
+    {
+      "step": "upgrade: Squads buffer extend",
+      "tx": "zxt1TwfpsLBkGMLXHepJ54d2tCNXXtcE3NtWPtKEjsQZxqELQdHY9nDUv5NL6ugmoYKp5i8R7rLw5Bn57k79Yap",
+      "cu": 9451,
+      "size": 575
+    },
+    {
+      "step": "upgrade: vault transaction from buffer",
+      "tx": "4GbiJoLWUZew3sRFfA7Maevf3RBDesUkP7Jb1w2DDZhixg6Q84WkH2bVPEnge9vvBSrFVDd7tWYMkbs8R56jxCUA",
+      "cu": 41392,
+      "size": 421
+    },
+    {
+      "step": "upgrade: proposal",
+      "tx": "2gmAcYkefXy6VR4Mn1EYuShLfNAuaRRfLqMQ31pZio2C7vGq8CoR3kVe8S3s3vk74TXztYdaAcHkpLNNYMnwV1fE",
+      "cu": 16364,
+      "size": 383
+    },
+    {
+      "step": "upgrade: approve (FYu7…)",
+      "tx": "2m9QuHG55HUigrpZcvZh7oH35CniiqjLZ8dUjVfsCKGS22vaBxff9g7D6t5zQF3eDWTqF5gtk3KBVXtS8NmhiqKD",
+      "cu": 8624,
+      "size": 341
+    },
+    {
+      "step": "execute below threshold (refused)",
+      "tx": "5T756oFPbK8Fv67Wzkw83QA3rWh3Kam1Z9EVv4wcjfwWjCJWirX9z5jzcM1cyfLGZh5m9mMGxRVwn5xnUdCAVLJy",
+      "size": 743,
+      "cu": 20533
+    },
+    {
+      "step": "upgrade with bad Falcon: Squads buffer create (1030 B message)",
+      "tx": "56RkKsw1YD3zzwq2zYjuNfi9Lc1wYXoH4bSrwJkV4i6YgCRev5i8VMqs5w8NwGP6CfjtXz9gCLkAKg15cLtQJXMA",
+      "cu": 14782,
+      "size": 1215
+    },
+    {
+      "step": "upgrade with bad Falcon: Squads buffer extend",
+      "tx": "5R6DjJzkqZR4No1UYzVY9PcAeWDD2YPm7jC8FdwEy4j2t1aUMP34MjxDGKNpJxr9T55mMy56kToNQ4i7PXr2N3Z6",
+      "cu": 9451,
+      "size": 575
+    },
+    {
+      "step": "upgrade with bad Falcon: vault transaction from buffer",
+      "tx": "dqD2ammrfMaJZfT659RjJcZc6qFhtLt3KnEh8VX8UXZcCHg2kaaZ7n4uXjusT2LpgMPpNCgcADCormEtUrAMEf7",
+      "cu": 41392,
+      "size": 421
+    },
+    {
+      "step": "upgrade with bad Falcon: proposal",
+      "tx": "2z4iJr8n6i6nPUtkKqbro8rStkyycDfwkxSB6HukR24EFYLqmpTiHykPpLQ3mN3rPxhhERpnEbkkTXTMRfJwL2ih",
+      "cu": 13364,
+      "size": 383
+    },
+    {
+      "step": "upgrade with bad Falcon: approve (FYu7…)",
+      "tx": "4hwax7UnDYZ8xobuZXKGcWyDnJfJPwUqpKoLE3ioVyJEHdLFW6w8R7o2yQu2M4S1xjZjFHw55xZKE7fhhi5csPhd",
+      "cu": 8624,
+      "size": 341
+    },
+    {
+      "step": "upgrade with bad Falcon: approve (5u1o…)",
+      "tx": "4vMz5RTqZg8d3KML1Uur1ZhzE8hMcD9jYzxKgPGitZSKuC6o3EhWUiYTSeyvgFACc4yxABumhivDJjQCMpcym1mL",
+      "cu": 9493,
+      "size": 341
+    },
+    {
+      "step": "Squads-approved upgrade without Falcon (refused)",
+      "tx": "4UAMTBnWiVjEBDEEDenENYveNfnQc4fu6YPSxMNxtpeZTVooSN82pGgTD1jUs8JFvCVEcQiJ5cFj7aL5mmqUXMfv",
+      "size": 743,
+      "cu": 48755
+    },
+    {
+      "step": "upgrade: approve (5u1o…)",
+      "tx": "2gdnFXRJj4mx3gt1B32vtxZVLT6Gojjj3m4LjC8JWXmQ2VLrLhM2bYuMGCdjazgZBwWf5F8x4XLkrqJhQmF2micn",
+      "cu": 9493,
+      "size": 341
+    },
+    {
+      "step": "upgrade: execute",
+      "tx": "4hMykXpMhNPewMozAa3EfyKAv7q6pzHsSqf5dTJ24cdxHgnFus3hY432dcuyxBqsvrkodVWLK4twNdU4zB9uWGKG",
+      "cu": 231057,
+      "size": 743
+    },
+    {
+      "step": "init_recovery (Falcon only, funder pays)",
+      "tx": "ciZotS53BvQMn5tfmHjfZz4NCgqJhsvKrD8jiKsLBQhtUzK7yNWGVZUNFGaegQsg3AE8Ro1kcnitwy8acmNkFZ5",
+      "cu": 194882,
+      "size": 966
+    },
+    {
+      "step": "cancel_recovery: vault transaction",
+      "tx": "294GrG14vL1SxKExs6e1KGo9RPyexJiA1g3QPywkYy6fyeGGAymT1s2rveVJwPG8u8JK7WtF8FExUbNiUmLBRmr3",
+      "cu": 26978,
+      "size": 498
+    },
+    {
+      "step": "cancel_recovery: proposal",
+      "tx": "athYCyTbsFasvZ1vC1y5HLYtaEbqnEE9uaEjTLGgnbPS8ZkpFf8CH22PUEzRzCXZNbyvTzf5tYWUZKebSh48HFF",
+      "cu": 13364,
+      "size": 383
+    },
+    {
+      "step": "cancel_recovery: approve (FYu7…)",
+      "tx": "3iGrVJe8buva2o4yrG66xyt9inkQDY3PSHkm2FXrfZFTBzekv7oZgoCAnbM2egvqVjHEBnEatfX4rzeUGtEiTMUR",
+      "cu": 8624,
+      "size": 341
+    },
+    {
+      "step": "cancel_recovery: approve (5u1o…)",
+      "tx": "qGUV1oEcFMX7Fx4hEDwBffim8NvDfRRkTfHbTNw8HubHo551YemeW7QjKFnWC2teRUg4e8WcwLSTKPQBHpduer1",
+      "cu": 9493,
+      "size": 341
+    },
+    {
+      "step": "cancel_recovery: execute",
+      "tx": "3jdwD2zBCC2GgNw4MW9K4BmzD2evnChQwuCTFjQCbUgHkC7EBbZF6DvNs6ZmX5eSCCdKty5L2AB3ZDNGG2iwFSog",
+      "cu": 24274,
+      "size": 512
+    }
+  ]
+}

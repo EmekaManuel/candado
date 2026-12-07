@@ -25,6 +25,12 @@ Cut order if behind: Token-2022 extension scanning, treasury transfers, owner ro
 Never cut: onchain Falcon verify, "try without Falcon" rejection, recovery with delay, threat model, tests.
 
 ## Done
+- Post-Prompt 8 verification (2026-12-07):
+  - **CU gap explained and fixed.** The workspace release profile's `overflow-checks = true` also applied to `solana_falcon512`. A per-package override builds only the verifier without overflow checks; Candado keeps them. LiteSVM `activate_vault` went 328k → 184k CU. New test `sbf_verifier_rejects_corrupted_signatures_and_messages` (384 corrupted signatures, 64 messages with other expiry slots). Deployed to devnet: tx `5dTJzcP9…f3dG`, 456,272 B, sha256 `1fdb7e65…806265`, `solana program dump` identical.
+  - `scripts/integration-devnet.sh` passed again on the new build (vault `FAqS5ip3…cvfm`, beacon `4YVt8t8x…yf6j`, mint `FT6pHg7r…xNF`). See Measured numbers (post-Prompt 8).
+  - **Squads v4 owner, end to end on devnet:** `scripts/squads/squads-owner-e2e.ts` (2-of-3 multisig; create/activate via transaction buffers; register; threshold refusal `InvalidProposalStatus`; Squads-approved bad Falcon refused `BadFalconSignature`; upgrade v1 → v2; Falcon-only recovery cancelled by a Squads proposal). Summary: `docs/evidence/squads-owner-e2e-devnet.json`. No program change.
+  - **Live web app verified in headless Chrome** (`scripts/browser/live-e2e.mjs`, throwaway Wallet Standard wallet against https://candado-two.vercel.app): connect, Falcon key, create + activate, test mint, lock, Try without Falcon (onchain `Custom(6000)`, tx `5Vyn5Cko…e1e4`), mint with both keys (213,562 CU), Falcon-only recovery, countdown ticking (01:00 → 00:57), owner cancel, restart, 60 s wait, complete. Screenshots in `docs/screenshots/live/`.
+  - Found while verifying: on one run the RPC reported the "Try without Falcon" transaction as confirmed with `BadFalconSignature`, but it never reached devnet history (`getSignatureStatuses` null; likely a dropped fork), and the app still said "Rejected onchain" with a dead explorer link. Fix (local, not deployed yet): the SDK polls history up to 6 s for failed transactions, and the app only says "onchain" once it has read the transaction back; otherwise it says "Rejected · BadFalconSignature (RPC status)".
 - Prompt 8 rollout (2026-12-07):
   - The hardened program is deployed to devnet: [tx 2HZTjE…](https://explorer.solana.com/tx/2HZTjELogtDpgnJKDz64AeXxPncQotMo9S5A2semy5Xr48mA18bMLbQnkyqgqEdkjUtr4ZKe9F8MXMdYhfV65aik?cluster=devnet). 464,200 B, sha256 `675cd615…8f03`; `solana program dump` is byte-identical. The program account was extended from 459,176 B; cost ~0.015 SOL.
   - Before deploying: 68 LiteSVM + 9 host tests and SDK 44/44 + API 6/6 green on a fresh build.
@@ -69,8 +75,28 @@ Never cut: onchain Falcon verify, "try without Falcon" rejection, recovery with 
 - Prompt 0 scaffold (repo layout, .gitignore, .env.example files, LICENSE, CREDITS.md).
 
 ## Next
-- Publish the revised Prompt 7 design and finish live browser verification of the failed-transaction receipt, treasury transfer and Falcon-only recovery. The revised production build is available locally with `pnpm build` and `pnpm --filter @candado/app preview`. [Earlier Vercel deployment](https://candado-two.vercel.app)
+- Redeploy the web app with the receipt-labelling fix, then rerun `scripts/browser/live-e2e.mjs` (treasury transfer and beacon upgrade in the browser are still unverified live).
+- Tighten SDK `COMPUTE_UNITS` to the new measurements (currently 415–460k, sized for the ~330k build) after a devnet run that exercises every action.
+- One outside team: scan/lock feedback (kit in `docs/OUTREACH.md`).
 - Prompt 9: README, launch post, and demo video. Wait for user confirmation before starting.
+
+## Measured numbers (post-Prompt 8, devnet, 2026-12-07, verifier without overflow checks)
+
+| Action | CU | Size |
+|---|---|---|
+| create_vault | 57,712 | 1,195 B |
+| activate_vault | 193,475 | 934 B |
+| upgrade_program | 211,250 | 1,166 B |
+| mint_to (+ ATA create) | 200,240 | 1,074 B |
+| transfer_sol | 187,774 / 188,069 | 1,041 B |
+| init_recovery | 185,641 / 195,391 | 966 B |
+| cancel / complete recovery | 3,456 / 3,476 | 251 B |
+| Squads execute → activate_vault | 204,460 | 512 B |
+| Squads execute → upgrade_program (Squads → Candado → loader) | 231,057 | 743 B |
+| Squads buffer create (1,030 B upgrade message) | 17,782 | 1,215 B |
+| Browser mint_to (live app) | 213,562 | n/a |
+
+LiteSVM: activate_vault 183,940 CU (was ~328k), create_vault 57,713. Rust tests: 46 + 12 + 11 LiteSVM, 9 host, 1 fixture. SDK 44 tests, API 6.
 
 ## Measured numbers (Prompt 8, local LiteSVM, 2026-12-07)
 
@@ -214,7 +240,7 @@ CU varies ±3k between runs (PDA bump search). Every measured value is under the
 - create_vault tx is 1,194 B (38 B headroom): it must be sent WITHOUT a compute-budget ix (needs ~101k CU, under the 200k default). Any new field in create_vault args could break this.
 - Vault key is passed as `Vec<u8>` (Borsh length prefix + 897 B), not `[u8; 897]`: a by-value array overflowed the 4 KiB SBF stack frame. `prepare_pubkey_into` is `#[inline(never)]` for the same reason.
 - Replaying the exact same signed tx in simulation returns AlreadyProcessed, not StaleNonce; StaleNonce is covered by the litesvm test with a fresh tx.
-- Verify costs ~320k CU, not the ~175k the crate documents. Unexplained: tried platform-tools v1.54 and v1.56 (small gain), Anchor overhead only ~14k. Try cargo-build-sbf 4.2.0 / a raw program before relying on it; not blocking (fits a 400k limit).
+- RESOLVED (overflow checks in the verifier crate, see Done). Was: Verify costs ~320k CU, not the ~175k the crate documents. Unexplained: tried platform-tools v1.54 and v1.56 (small gain), Anchor overhead only ~14k. Try cargo-build-sbf 4.2.0 / a raw program before relying on it; not blocking (fits a 400k limit).
 - sBPF: devnet rejected v0/v1/v2 builds ("sbpf_version ... not enabled"); only `--arch v3` deploys. Always build with `--arch v3`.
 - Tx headroom at 10 accounts is only 34 B. Actions with more accounts need a v0 tx + address lookup table or a stage_signature account.
 - The spike key PDA cannot be closed (no close ix). Throwaway.

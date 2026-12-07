@@ -91,9 +91,11 @@ it("preserves the transaction receipt when confirmation rejects with a raw progr
   vi.spyOn(connection, "getLatestBlockhash").mockResolvedValue({ blockhash: PublicKey.default.toBase58(), lastValidBlockHeight: 1 });
   vi.spyOn(connection, "sendRawTransaction").mockResolvedValue(signature);
   vi.spyOn(connection, "confirmTransaction").mockRejectedValue({ InstructionError: [0, { Custom: 6000 + ERROR_NAMES.indexOf("BadFalconSignature") }] });
-  vi.spyOn(connection, "getTransaction").mockResolvedValue(null);
+  const read = vi.spyOn(connection, "getTransaction").mockResolvedValue(null);
   const instructions = [SystemProgram.transfer({ fromPubkey: payer.publicKey, toPubkey: owner, lamports: 1 })];
   await expect(sendTx(connection, keypairWallet(payer), instructions, [], { skipPreflight: true })).rejects.toMatchObject({
-    errorName: "BadFalconSignature", receipt: { signature },
+    errorName: "BadFalconSignature", receipt: { signature, logs: undefined },
   });
-});
+  // It kept looking for the failed transaction in history before giving up; no logs = never read back.
+  expect(read.mock.calls.length).toBe(7);
+}, 15_000);

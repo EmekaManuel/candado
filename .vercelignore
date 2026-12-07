@@ -1,3 +1,19 @@
+# Not needed to build the web app or the scan function
 api/dev-server.ts
 api/test/
 docs/screenshots/
+program/
+demo/
+scripts/*
+!scripts/squads
+# Build output and dependencies (Vercel installs and builds itself)
+node_modules
+**/node_modules
+**/dist
+**/target
+# Never upload secrets or local env files
+.env*
+!**/.env.example
+*.key.json
+*keypair*.json
+.vercel

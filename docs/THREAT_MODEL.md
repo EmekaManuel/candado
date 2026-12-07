@@ -68,7 +68,21 @@ The recovered owner receives the same Falcon key policy. If Falcon itself was ex
 
 Post-quantum member signatures in Squads could cover treasuries already governed by those multisigs. Candado’s immediate use case is an existing single-key upgrade or mint authority whose team wants a second approval without deploying a multisig. Scanner fixtures contain both single-key and Squads authorities and do not establish an ecosystem-wide share. [Scanner scope](SCANNER.md)
 
-A possible composition uses a Squads vault PDA as Candado’s owner. Squads would supply the owner approval through CPI, Candado would verify the matching Falcon authorization, and the Candado signer would invoke the target loader. The program-level replacement-owner check allows third-party PDAs. This review did not test an end-to-end Squads transaction, and the browser’s owner forms are intended for wallet addresses. A proposed Squads integration must verify invocation privileges, compute, transaction size and recovery across both programs.
+A Squads vault PDA can be Candado’s owner. Squads supplies the owner approval through CPI (`vault_transaction_execute` signs for its vault PDA), Candado verifies the matching Falcon authorization, and the Candado signer invokes the target loader or token program. This was tested end to end on devnet on 7 Dec 2026 with a 2-of-3 multisig ([`scripts/squads/squads-owner-e2e.ts`](../scripts/squads/squads-owner-e2e.ts), [summary](evidence/squads-owner-e2e-devnet.json)):
+
+- create, activate (Falcon proof of possession), register and upgrade all executed through Squads proposals; the upgrade is a three-level CPI (Squads → Candado → BPF loader) at 231,057 CU and 743 bytes;
+- an execute with one of two approvals was refused by Squads (`InvalidProposalStatus`), and a fully approved proposal carrying an invalid Falcon signature was refused by Candado (`BadFalconSignature`), with the nonce unchanged;
+- a Falcon-only recovery was started by an outside fee payer and cancelled by a Squads proposal.
+
+Findings for anyone composing the two:
+
+- **Transaction size.** Messages that carry the 897-byte Falcon key (`create_vault`) or a 666-byte signature exceed one transaction once wrapped in `vault_transaction_create`; Squads transaction buffers (`transaction_buffer_create`/`extend`, then `vault_transaction_create_from_buffer`) carry them.
+- **Expiry.** A Falcon approval must outlive the proposal and approval round trips. The test used 1,500 slots (about 10 minutes); a real team needs an expiry matched to how long its signers take, and a new Falcon signature if it lapses. The nonce still binds the approval to one use.
+- **Compute.** The compute limit is set on the outer execute transaction; compute-budget instructions inside the vault message do not apply.
+- **Rent.** As owner, the Squads vault PDA pays Candado rent (vault and authority records), so it must hold SOL.
+- **Recovery.** The Falcon-only path is unchanged. Cancelling needs a Squads proposal to pass within the delay, so the recovery delay must exceed the multisig’s realistic approval time.
+- **Owner changes.** The program’s replacement-owner check allows third-party PDAs, so rotating or recovering ownership to a Squads vault is possible; it was not tested.
+- **Out of scope here.** Squads time locks, spending limits and config changes, and the browser app’s owner forms (which expect a wallet address) were not tested with a Squads owner.
 
 ## Findings and fixes
 

@@ -1,0 +1,13 @@
+{
+  "name": "candado-squads-e2e",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Devnet end-to-end: a Squads v4 vault as the owner of a Candado vault",
+  "type": "module",
+  "scripts": { "e2e": "node squads-owner-e2e.ts" },
+  "dependencies": {
+    "@candado/sdk": "workspace:*",
+    "@solana/web3.js": "^1.99.0",
+    "@sqds/multisig": "2.1.4"
+  }
+}

@@ -3,6 +3,7 @@ packages:
   - cli
   - api
   - app
+  - scripts/squads
 
 # The Vercel runtime loads rpc-websockets through CommonJS.
 overrides:

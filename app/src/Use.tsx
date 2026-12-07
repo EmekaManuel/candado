@@ -16,7 +16,7 @@ const modes = {
   transfer: { label: "Transfer", title: "Transfer devnet SOL", icon: "arrowRight", action: "Transfer with both keys" },
 } satisfies Record<string, { label: string; title: string; icon: IconName; action: string }>;
 type Mode = keyof typeof modes;
-interface ActionResult { target: string; vault: string; receipt: SentTx; rejected: boolean; detail?: string }
+interface ActionResult { target: string; vault: string; receipt: SentTx; rejected: boolean; readBack?: boolean; detail?: string }
 interface Prepared { target: string; vault: string; proof: FalconAuthorization }
 
 function solLamports(input: string) {
@@ -112,8 +112,11 @@ export function UseScreen({ visible }: { visible: boolean }) {
         if (!reject || !(error instanceof CandadoTxError) || error.errorName !== "BadFalconSignature" || !error.receipt) throw error;
         const message = error.logs.find(line => line.includes("Error Message: "))?.split("Error Message: ")[1];
         const receipt = error.receipt;
-        setLast(previous => ({ ...previous, [mode]: { target, vault: vaultKey, receipt, rejected: true,
-          detail: message ?? "The Falcon-512 signature was rejected. Devnet rolled back the action." } }));
+        // Only claim "onchain" once the failed transaction has been read back from devnet history.
+        const readBack = !!receipt.logs?.length;
+        setLast(previous => ({ ...previous, [mode]: { target, vault: vaultKey, receipt, rejected: true, readBack,
+          detail: readBack ? message ?? "The Falcon-512 signature was rejected. Devnet rolled back the action."
+            : "The RPC reported this rejection, but devnet history does not hold the transaction yet, so the explorer link may not open. Try again for a receipt." } }));
         refreshVault();
         return;
       }
@@ -178,7 +181,7 @@ export function UseScreen({ visible }: { visible: boolean }) {
           { scheme: "Falcon-512", detail: "Post-quantum signature checked by the program", state: result ? result.rejected ? "failed" : "verified" : "pending" },
         ]} />
         {result && <Receipt receipt={result.receipt} ok={!result.rejected} detail={result.detail}
-          title={result.rejected ? "Rejected onchain · BadFalconSignature" : "Ed25519 ✓ + Falcon-512 ✓ verified onchain"} />}
+          title={result.rejected ? result.readBack ? "Rejected onchain · BadFalconSignature" : "Rejected · BadFalconSignature (RPC status)" : "Ed25519 ✓ + Falcon-512 ✓ verified onchain"} />}
         {mode === "beacon" && <section className="cd-panel">
           <div className="app-panel-heading"><h2 className="cd-title cd-flush">Beacon ping</h2><Icon name="lattice" className="cd-muted" /></div>
           <div className="app-console"><span className="cd-label">{change ? "Before" : "Current devnet log"}</span><code>{change?.before ?? version.data ?? (version.loading ? "Reading the log…" : "Waiting for a demo beacon")}</code>

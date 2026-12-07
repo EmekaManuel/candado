@@ -78,8 +78,9 @@ export async function sendTx(connection: Connection, wallet: Wallet, ixs: Transa
   }
   const readTransaction = () => connection.getTransaction(signature, { commitment: "confirmed", maxSupportedTransactionVersion: 0 }).catch(() => null);
   let t = await readTransaction();
-  if (!t && confirmedError) {
-    await new Promise(resolve => setTimeout(resolve, 400));
+  // A failed transaction can take a few seconds to reach history; a receipt without logs means it was never read back.
+  for (let attempt = 0; !t && confirmedError && attempt < 6; attempt++) {
+    await new Promise(resolve => setTimeout(resolve, 1000));
     t = await readTransaction();
   }
   const receipt = { signature, size: raw.length, computeUnits: t?.meta?.computeUnitsConsumed ?? undefined, logs: t?.meta?.logMessages ?? undefined };
