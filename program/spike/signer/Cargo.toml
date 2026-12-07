@@ -1,0 +1,12 @@
+[package]
+name = "falcon-spike-signer"
+version = "0.1.0"
+edition = "2021"
+
+[workspace]
+
+[dependencies]
+pqcrypto-falcon = "0.4.1"
+pqcrypto-traits = "0.3"
+solana-falcon512 = "0.2.1"
+hex = "0.4"
