@@ -60,8 +60,15 @@ constraints); the token program **is** hashed, because SPL Token vs Token-2022 c
 | 5 TRANSFER_SOL | `transfer_sol` | `amount` u64 LE (lamports) | owner, vault, vault_signer, to |
 | 6 TRANSFER_TOKEN | `transfer_token` | `amount` u64 LE (base units) | owner, vault, vault_signer, mint, from, to, token_program |
 
-`vault_signer` is the PDA `[b"signer", vault]` that holds the authorities and treasury. Actions 7 to 10 are
-defined in Prompt 4. The instruction data of every Falcon action is
+| 7 ROTATE_FALCON (approve, signed by the OLD key) | `rotate_falcon_key` | `sha256(new_falcon_pubkey)` (32) then `00` | owner, vault, staged_key |
+| 7 ROTATE_FALCON (possession, signed by the NEW key) | `activate_rotated_key` | `sha256(new_falcon_pubkey)` (32) then `01` | owner, vault, staged_key |
+| 8 ROTATE_OWNER | `rotate_owner` | `new_owner` (32) | owner, vault |
+| 9 INIT_RECOVERY | `init_recovery` | `new_owner` (32) | vault (the fee payer is **not** hashed, so anyone can submit) |
+| 10 CANCEL_RECOVERY | (reserved) | | `cancel_recovery` is owner-only (Ed25519), no Falcon signature |
+
+`vault_signer` is the PDA `[b"signer", vault]` that holds the authorities and treasury; `staged_key` is the PDA
+`[b"staged", vault]` that holds a new Falcon key during rotation. The trailing phase byte on ROTATE_FALCON keeps the
+old-key approval and the new-key proof of possession from ever being interchangeable. The instruction data of every Falcon action is
 `discriminator || args (Borsh) || nonce u64 || expiry_slot u64 || falcon_sig [666]`.
 
 ## Cluster genesis hash

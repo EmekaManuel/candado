@@ -2,6 +2,8 @@ use anchor_lang::prelude::*;
 
 pub const FALCON_PREPARED_LEN: usize = 1024;
 pub const MIN_RECOVERY_DELAY_SECS: i64 = 3600;
+/// Only for vaults created with `demo = true` (the UI labels them).
+pub const MIN_DEMO_RECOVERY_DELAY_SECS: i64 = 60;
 
 #[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, PartialEq, Eq, Debug, InitSpace)]
 pub enum VaultStatus {
@@ -35,6 +37,22 @@ pub struct Vault {
     pub bump: u8,
     /// Bump of the vault signer PDA [b"signer", vault].
     pub signer_bump: u8,
+    /// Demo vault: recovery delay may be as low as 60 s. Exposed so the UI can label it.
+    pub demo: bool,
+}
+
+/// PDA seeds: [b"staged", vault]. Holds a new Falcon key during rotation:
+/// stage_falcon_key (owner) -> rotate_falcon_key (owner + OLD key) -> activate_rotated_key
+/// (owner + NEW key, proof of possession). Closed to the owner on activation.
+#[account]
+#[derive(InitSpace)]
+pub struct StagedKey {
+    pub vault: Pubkey,
+    pub falcon_prepared: [u8; FALCON_PREPARED_LEN],
+    pub falcon_pubkey_hash: [u8; 32],
+    /// Set by rotate_falcon_key (old key approved this exact new key hash).
+    pub authorized: bool,
+    pub bump: u8,
 }
 
 /// Borsh/`as u8` value = declaration order: 0 ProgramUpgrade, 1 MintAuthority, 2 FreezeAuthority.

@@ -32,6 +32,9 @@ pub const MINT_TO: u8 = 3;
 pub const SET_MINT_AUTHORITY: u8 = 4;
 pub const TRANSFER_SOL: u8 = 5;
 pub const TRANSFER_TOKEN: u8 = 6;
+pub const ROTATE_FALCON: u8 = 7;
+pub const ROTATE_OWNER: u8 = 8;
+pub const INIT_RECOVERY: u8 = 9;
 
 pub fn a(s: &str) -> Address { Address::from_str(s).unwrap() }
 pub fn pid() -> Address { a(PROGRAM_ID) }
@@ -61,7 +64,7 @@ pub fn message(genesis: &Address, vault: &Address, action: u8, nonce: u64, expir
     m
 }
 
-pub struct FalconKey { pub pk: Vec<u8>, sk: falcon512::SecretKey }
+pub struct FalconKey { pub pk: Vec<u8>, pub sk: falcon512::SecretKey }
 impl FalconKey {
     pub fn new() -> Self { let (pk, sk) = falcon512::keypair(); Self { pk: pk.as_bytes().to_vec(), sk } }
     /// Compressed Falcon-512 sigs are variable length; the verifier wants 666 bytes, zero padded.
@@ -94,8 +97,9 @@ pub struct Sent { pub cu: u64, pub size: usize, pub logs: Vec<String> }
 pub fn send_as(svm: &mut LiteSVM, payer: &Keypair, signers: &[&Keypair], ix: Instruction) -> Result<Sent, String> {
     // create_vault carries a 897-byte key and fits only WITHOUT a compute-budget ix (~101k CU, under
     // the 200k default). Falcon-verifying instructions raise the limit.
-    let is_create = ix.data.starts_with(&disc("create_vault"));
-    let ixs = if is_create { vec![ix] } else { vec![cu_ix(), ix] };
+    // Same for stage_falcon_key (~98k CU).
+    let no_budget = ix.data.starts_with(&disc("create_vault")) || ix.data.starts_with(&disc("stage_falcon_key"));
+    let ixs = if no_budget { vec![ix] } else { vec![cu_ix(), ix] };
     svm.expire_blockhash();
     let msg = Message::new(&ixs, Some(&payer.pubkey()));
     let size = 1 + 64 * msg.header.num_required_signatures as usize + msg.serialize().len();
@@ -111,12 +115,16 @@ pub fn send_as(svm: &mut LiteSVM, payer: &Keypair, signers: &[&Keypair], ix: Ins
 pub fn send(svm: &mut LiteSVM, payer: &Keypair, ix: Instruction) -> Result<Sent, String> { send_as(svm, payer, &[], ix) }
 
 pub fn create_ix(owner: &Address, vault: &Address, id: u64, pk: &[u8], delay: i64) -> Instruction {
+    create_ix_demo(owner, vault, id, pk, delay, false)
+}
+pub fn create_ix_demo(owner: &Address, vault: &Address, id: u64, pk: &[u8], delay: i64, demo: bool) -> Instruction {
     let mut d = disc("create_vault").to_vec();
     d.extend_from_slice(&id.to_le_bytes());
     d.extend_from_slice(&(pk.len() as u32).to_le_bytes());
     d.extend_from_slice(pk);
     d.extend_from_slice(&delay.to_le_bytes());
     d.extend_from_slice(&[7u8; 32]);
+    d.push(demo as u8);
     Instruction {
         program_id: pid(),
         data: d,
@@ -257,4 +265,12 @@ pub fn mint_authority(svm: &LiteSVM, m: &Address, freeze: bool) -> Option<Addres
     let d = svm.get_account(m).unwrap().data;
     let o = if freeze { 46 } else { 0 };
     (d[o] == 1).then(|| Address::try_from(&d[o + 4..o + 36]).unwrap())
+}
+
+pub fn vault_owner(e: &Env) -> Address { Address::try_from(&e.svm.get_account(&e.vault).unwrap().data[8..40]).unwrap() }
+pub fn advance_clock(svm: &mut LiteSVM, secs: i64) {
+    let mut c = svm.get_sysvar::<solana_clock::Clock>();
+    c.unix_timestamp += secs;
+    c.slot += 1;
+    svm.set_sysvar(&c);
 }

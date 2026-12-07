@@ -33,4 +33,11 @@ pub enum CandadoError {
     WrongProgramData,
     #[msg("Account is not an initialized SPL Token / Token-2022 mint")]
     NotAMint,
+    // ---- Prompt 4 ----
+    #[msg("A recovery is already pending")]
+    RecoveryAlreadyPending,
+    #[msg("No recovery is pending")]
+    NoPendingRecovery,
+    #[msg("Staged key has not been approved by the current Falcon key")]
+    StagedKeyNotAuthorized,
 }

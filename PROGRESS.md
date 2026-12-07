@@ -25,13 +25,29 @@ Cut order if behind: Token-2022 extension scanning, treasury transfers, owner ro
 Never cut: onchain Falcon verify, "try without Falcon" rejection, recovery with delay, threat model, tests.
 
 ## Done
+- Prompt 4 recovery and rotation: init_recovery (Falcon only, any fee payer), cancel_recovery (owner), complete_recovery (anyone after eta), rotate_owner (owner + Falcon), stage_falcon_key / rotate_falcon_key / activate_rotated_key, demo flag. 11 recovery tests; full suite 67 litesvm + 4 unit tests green. Not deployed to devnet yet (deliberately, see Known issues).
 - Prompt 3 actions: register_authority; upgrade_program, set_program_authority, mint_to, set_mint_authority, transfer_sol, transfer_token (all through verify_falcon, vault signer PDA CPIs); demo/beacon v1/v2; scripts/beacon-write-buffer.sh; scripts/devnet-demo.cjs (temporary devnet driver). 46 action tests + 10 vault tests + 4 unit tests green. Devnet: beacon locked to the vault, upgraded to v2 through Candado, ping logs "beacon v2".
 - Prompt 2 vault core: program/programs/candado (Vault, message.rs, verify_falcon helper, create_vault, activate_vault); docs/MESSAGE_FORMAT.md + docs/message-vectors.json; 10 litesvm tests + 4 host unit tests green; deployed to devnet and smoke-tested with a JS (falcon512-js) signer. Spike program deleted (signer tool kept at program/signer).
 - Prompt 1 Falcon spike (program/spike): store_key + verify on devnet, Rust + JS signers cross-tested. See Measured numbers and Decisions.
 - Prompt 0 scaffold (repo layout, .gitignore, .env.example files, LICENSE, CREDITS.md).
 
 ## Next
-- Prompt 4: recovery and rotation (init/cancel/complete_recovery, rotate_falcon_key + activate_rotated_key, rotate_owner, demo flag). Wait for user confirmation before starting.
+- Prompt 5: SDK + CLI (+ redeploy the program to devnet and recreate the demo vault; see Known issues). Wait for user confirmation before starting.
+
+## Measured numbers (Prompt 4, litesvm)
+
+| Instruction | CU | Tx bytes (of 1,232) |
+| --- | ---: | ---: |
+| init_recovery | 317,931 to 327,898 | 966 |
+| cancel_recovery | 3,274 | 251 |
+| complete_recovery | 3,467 | 251 |
+| rotate_owner | 317,996 | 966 |
+| stage_falcon_key (no compute-budget ix) | 99,649 | 1,179 |
+| rotate_falcon_key | 330,167 | 967 |
+| activate_rotated_key | 330,713 | 967 |
+| create_vault with demo flag (no compute-budget ix) | 98,549 | 1,195 |
+
+- Program size 459,176 B (was 404,784 B on devnet); the next devnet deploy extends the account again (~0.38 SOL rent).
 
 ## Measured numbers (Prompt 3)
 - Program redeployed (404,784 B, account extended). Beacon: `B9kBRym3zWV9uSyUjiYA8jtJMkRD3TqJR4LdqWTEvimD`. Demo vault (owner = devnet CLI key, id 1): `Dx1mZGYXX6Qd1dRKiyN8Q4LnytZLZwEUR4xMhp2R4FqS`, vault signer `3Gf9FG35UN2dtgzyjsKBQ9SpNZGW1qLLLY32VFetSMLn`.
@@ -79,6 +95,10 @@ Never cut: onchain Falcon verify, "try without Falcon" rejection, recovery with 
 - Transaction v1 (SIMD-0385, 4,096 B): NOT usable from our JS stack today. @solana/web3.js 1.x is legacy/v0 only; web3.js 3.2.1 and @solana/kit 8.6.0 (latest) show no v1 transaction support in their published types; only 8.7.0 canary builds exist (not evaluated). Not tested on devnet.
 
 ## Known issues
+- **Devnet runs the Prompt 3 build.** Prompt 4 changes the Vault layout (new `demo` field) and create_vault args (`demo: bool`). Existing devnet vaults (incl. demo vault Dx1mZGYX…, which holds beacon's upgrade authority) won't deserialize under the new build. Before redeploying: move beacon's authority out of the old vault (set_program_authority) or accept losing that demo state and recreate it (deploy a fresh beacon). scripts/devnet-demo.cjs still matches the deployed (Prompt 3) build.
+- stage_falcon_key, like create_vault, must be sent WITHOUT a compute-budget ix (1,179 B; with one it is 1,219 B).
+- Vault fields after `pending_recovery` shift by 73 B while a recovery is pending (Borsh Option). Clients must Borsh-decode, not read fixed offsets past `recovery_delay_secs`.
+- A thief holding only the Falcon key can restart recovery every time the owner cancels (griefing; cancel costs only a fee). The owner's fix is to rotate the Falcon key (owner + Falcon). Goes in THREAT_MODEL.md.
 - Spill must be the owner key in practice: a separate spill account adds 32 B and leaves only 34 B of headroom for upgrade_program.
 - Authority records are informational: actions don't require them and set_*_authority doesn't close them. Scanner/UI must read live authorities from the chain.
 - The devnet demo Falcon key is an UNENCRYPTED file at ~/.config/candado/devnet-demo.falcon.json (outside the repo). The Prompt 5 CLI replaces it with an encrypted key file.
@@ -96,6 +116,12 @@ Never cut: onchain Falcon verify, "try without Falcon" rejection, recovery with 
 - The spike key PDA cannot be closed (no close ix). Throwaway.
 
 ## Decisions
+- Prompt 4: key rotation is THREE txs, not two (CLAUDE.md says two): stage_falcon_key (owner; 897-byte key, no Falcon) -> rotate_falcon_key (owner + old key approves sha256(new key)) -> activate_rotated_key (owner + new key, proof of possession). A 897-byte key and a 666-byte signature don't fit in one legacy tx. Staging resets approval, so the old key always approves the exact key that gets activated.
+- Prompt 4: both rotation signatures use action ROTATE_FALCON with a phase byte (00 approve, 01 possession) in args, so neither can stand in for the other.
+- Prompt 4: init_recovery args_hash covers new_owner and the vault only, not the fee payer (anyone may submit). It consumes a nonce and fails with RecoveryAlreadyPending while one is pending.
+- Prompt 4: cancel_recovery is owner (Ed25519) only, no Falcon; action byte 10 CANCEL_RECOVERY stays reserved. complete_recovery changes the owner only; the Falcon key stays (PendingRecovery.new_falcon_hash is always None for now).
+- Prompt 4: dual-signed actions and rotations stay allowed while a recovery is pending (per CLAUDE.md); the owner can also cancel.
+- Prompt 4: demo flag is a `create_vault` arg stored as `Vault.demo` (last field). demo = true lowers the minimum delay to 60 s; otherwise 3600 s. Emitted in VaultCreated.
 - 2026-12-07: user confirmed the Prompt 2 decisions (12-byte zero-padded domain tag, genesis hash constant behind the `devnet` feature, explicit nonce argument).
 - Prompt 3: AuthorityRecord seeds are [b"asset", vault, asset, [kind]]. The kind byte is added to the CLAUDE.md seeds so one mint can register both its mint and freeze authority.
 - Prompt 3: args_hash keys are all instruction accounts in order, except sysvars, the system program and the loader (fixed by address constraints). The token program IS hashed (Token vs Token-2022). Full table in docs/MESSAGE_FORMAT.md.

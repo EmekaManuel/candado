@@ -2,17 +2,23 @@ pub mod actions;
 pub mod error;
 pub mod falcon;
 pub mod message;
+pub mod recovery;
 pub mod register;
+pub mod rotation;
 pub mod state;
 
 pub use actions::*;
 use anchor_lang::prelude::*;
 use error::CandadoError;
 use message::{args_hash, Action};
+pub use recovery::*;
 pub use register::*;
+pub use rotation::*;
 use solana_falcon512::{Falcon512Pubkey, FALCON_512_PUBKEY_LEN, FALCON_512_SIGNATURE_LEN};
 use solana_sha256_hasher::hash;
-use state::{AuthorityKind, Vault, VaultStatus, MIN_RECOVERY_DELAY_SECS};
+use state::{
+    AuthorityKind, Vault, VaultStatus, MIN_DEMO_RECOVERY_DELAY_SECS, MIN_RECOVERY_DELAY_SECS,
+};
 
 declare_id!("Ha9NHiH8RjLiUgJUDKvcUcgnAwHC1sbFMY2UpJ6qQMVd");
 
@@ -28,9 +34,15 @@ pub mod candado {
         falcon_pubkey: Vec<u8>,
         recovery_delay_secs: i64,
         label: [u8; 32],
+        demo: bool,
     ) -> Result<()> {
+        let min = if demo {
+            MIN_DEMO_RECOVERY_DELAY_SECS
+        } else {
+            MIN_RECOVERY_DELAY_SECS
+        };
         require!(
-            recovery_delay_secs >= MIN_RECOVERY_DELAY_SECS,
+            recovery_delay_secs >= min,
             CandadoError::RecoveryDelayTooShort
         );
         // Vec (heap) instead of [u8; 897]: a by-value array blows the 4 KiB SBF stack frame.
@@ -53,10 +65,13 @@ pub mod candado {
         v.vault_id = vault_id;
         v.bump = ctx.bumps.vault;
         v.signer_bump = signer_bump;
+        v.demo = demo;
         emit!(VaultCreated {
             vault: vault_key,
             owner: v.owner,
-            vault_id
+            vault_id,
+            demo,
+            recovery_delay_secs,
         });
         Ok(())
     }
@@ -151,11 +166,64 @@ pub mod candado {
     ) -> Result<()> {
         actions::handle_transfer_token(ctx, amount, nonce, expiry_slot, falcon_sig)
     }
+
+    pub fn init_recovery(
+        ctx: Context<InitRecovery>,
+        new_owner: Pubkey,
+        nonce: u64,
+        expiry_slot: u64,
+        falcon_sig: FalconSig,
+    ) -> Result<()> {
+        recovery::handle_init_recovery(ctx, new_owner, nonce, expiry_slot, falcon_sig)
+    }
+
+    pub fn cancel_recovery(ctx: Context<CancelRecovery>) -> Result<()> {
+        recovery::handle_cancel_recovery(ctx)
+    }
+
+    pub fn complete_recovery(ctx: Context<CompleteRecovery>) -> Result<()> {
+        recovery::handle_complete_recovery(ctx)
+    }
+
+    pub fn rotate_owner(
+        ctx: Context<RotateOwner>,
+        new_owner: Pubkey,
+        nonce: u64,
+        expiry_slot: u64,
+        falcon_sig: FalconSig,
+    ) -> Result<()> {
+        recovery::handle_rotate_owner(ctx, new_owner, nonce, expiry_slot, falcon_sig)
+    }
+
+    pub fn stage_falcon_key(ctx: Context<StageFalconKey>, falcon_pubkey: Vec<u8>) -> Result<()> {
+        rotation::handle_stage_falcon_key(ctx, falcon_pubkey)
+    }
+
+    pub fn rotate_falcon_key(
+        ctx: Context<RotateFalconKey>,
+        nonce: u64,
+        expiry_slot: u64,
+        falcon_sig: FalconSig,
+    ) -> Result<()> {
+        rotation::handle_rotate_falcon_key(ctx, nonce, expiry_slot, falcon_sig)
+    }
+
+    pub fn activate_rotated_key(
+        ctx: Context<ActivateRotatedKey>,
+        nonce: u64,
+        expiry_slot: u64,
+        falcon_sig: FalconSig,
+    ) -> Result<()> {
+        rotation::handle_activate_rotated_key(ctx, nonce, expiry_slot, falcon_sig)
+    }
 }
 
 /// Separate frame: preparing a key needs ~2 KiB of scratch (NTT buffer) on top of the 1 KiB output.
 #[inline(never)]
-fn prepare_pubkey_into(raw: &[u8], out: &mut [u8; state::FALCON_PREPARED_LEN]) -> Result<()> {
+pub(crate) fn prepare_pubkey_into(
+    raw: &[u8],
+    out: &mut [u8; state::FALCON_PREPARED_LEN],
+) -> Result<()> {
     let Ok(pk) = Falcon512Pubkey::<false>::try_from_slice(raw) else {
         return err!(CandadoError::BadFalconPubkey);
     };
@@ -191,6 +259,8 @@ pub struct VaultCreated {
     pub vault: Pubkey,
     pub owner: Pubkey,
     pub vault_id: u64,
+    pub demo: bool,
+    pub recovery_delay_secs: i64,
 }
 
 #[event]
