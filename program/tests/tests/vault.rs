@@ -107,3 +107,30 @@ fn short_recovery_delay_and_bad_pubkey_are_rejected() {
     let ix = create_ix(&e.owner.pubkey(), &e.vault, 1, &e.key.pk[..500], 3600);
     assert_err(send(&mut e.svm, &e.owner, ix).map(|s| s.cu), "BadFalconPubkey");
 }
+
+/// Runs the real SBF verifier (built without overflow checks, as upstream ships and benchmarks it)
+/// against 384 corrupted signatures and 64 messages that differ from the signed one. None may verify,
+/// and the untouched signature must still verify afterwards.
+#[test]
+fn sbf_verifier_rejects_corrupted_signatures_and_messages() {
+    let mut e = setup();
+    create(&mut e);
+    let good = init_sig(&e, DEVNET_GENESIS, &e.vault, 0, 1000);
+    let mut x: u64 = 0x9e37_79b9_7f4a_7c15; // deterministic xorshift, no extra dev-deps
+    let mut next = || { x ^= x << 13; x ^= x >> 7; x ^= x << 17; x };
+    for i in 0..384 {
+        let mut bad = good.clone();
+        let pos = if i < 16 { i } else { 1 + (next() as usize) % (bad.len() - 1) };
+        let flip = ((next() % 255) + 1) as u8;
+        bad[pos] ^= flip;
+        let r = activate(&mut e, 0, 1000, &bad);
+        assert!(r.is_err(), "corrupted signature (byte {pos} ^ {flip:#04x}) verified");
+    }
+    for k in 1..=64u64 {
+        // Same signature, different signed field (expiry): the rebuilt message differs.
+        assert_err(activate(&mut e, 0, 1000 + k, &good), "BadFalconSignature");
+    }
+    assert_eq!(vault_status_nonce(&e), (0, 0), "nothing changed");
+    activate(&mut e, 0, 1000, &good).expect("the untouched signature still verifies");
+    assert_eq!(vault_status_nonce(&e), (1, 1));
+}
