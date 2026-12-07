@@ -1,0 +1,242 @@
+#!/usr/bin/env node
+/**
+ * candado: lock Solana program upgrade / mint / freeze authorities and treasury funds behind
+ * Ed25519 (your normal wallet) + Falcon-512 (post-quantum) signatures. DEVNET ONLY. UNAUDITED.
+ */
+import {
+  AuthorityKind, BPF_LOADER_UPGRADEABLE, CandadoTxError, cancelRecovery, completeRecovery, createAndActivateVault, encryptFalconKey,
+  explorerAddress, explorerTx, FalconKeypair, fetchVault, lockMint, lockProgram, mintTo, NoFalconSigner, PROGRAM_ID, programDataAddress,
+  rotateOwner, sendTx, setProgramAuthority, simulateFalconAction, startRecovery, TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID, toHex,
+  transferSol, transferToken, upgradeProgram, upgradeProgramSpec, vaultSignerAddress, writeBufferForVault, accountDiscriminator,
+  type SentTx,
+} from "@candado/sdk";
+import { PublicKey, TransactionInstruction } from "@solana/web3.js";
+import { Command } from "commander";
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
+import { ctx, falconKeyPath, type GlobalOpts, loadFalcon, passphrase, resolveVault, connect } from "./config.js";
+
+const program = new Command();
+program
+  .name("candado")
+  .description("Ed25519 + Falcon-512 vaults for Solana authorities. Devnet only. Unaudited.")
+  .option("-u, --url <url>", "devnet RPC URL (mainnet is refused)")
+  .option("-k, --keypair <path>", "Solana keypair (owner / fee payer)")
+  .option("-f, --falcon-key <path>", "encrypted Falcon key file")
+  .option("--vault <address>", "vault address (default: PDA of your keypair and --vault-id)")
+  .option("--vault-id <n>", "vault id for the default vault PDA", "1");
+
+const g = (): GlobalOpts => program.opts<GlobalOpts>();
+const pk = (s: string, what = "address") => { try { return new PublicKey(s); } catch { throw new Error(`invalid ${what}: ${s}`); } };
+function report(label: string, t: SentTx) {
+  console.log(`${label}\n  ${explorerTx(t.signature)}\n  ${t.computeUnits ?? "?"} CU, ${t.size} B`);
+}
+const tokenProgram = (o: { token2022?: boolean }) => (o.token2022 ? TOKEN_2022_PROGRAM_ID : TOKEN_PROGRAM_ID);
+
+// ------------------------------------------------------------------------------------- keygen
+program.command("keygen")
+  .description("generate a Falcon-512 key and save it encrypted (scrypt + AES-256-GCM)")
+  .option("-o, --out <path>", "output file (default ~/.config/candado/falcon.key.json)")
+  .option("--force", "overwrite an existing file")
+  .action(async (o: { out?: string; force?: boolean }) => {
+    const path = o.out ?? falconKeyPath(g());
+    if (existsSync(path) && !o.force) throw new Error(`${path} exists (use --force to overwrite; you would lose that key)`);
+    const p1 = await passphrase("New passphrase (min 8 chars): ");
+    if (!process.env.CANDADO_PASSPHRASE && p1 !== (await passphrase("Repeat passphrase: "))) throw new Error("passphrases differ");
+    const kp = await FalconKeypair.generate();
+    mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
+    writeFileSync(path, JSON.stringify(encryptFalconKey(kp, p1), null, 2), { mode: 0o600 });
+    chmodSync(path, 0o600);
+    console.log(`Falcon-512 key written to ${path} (encrypted)\n  public key sha256: ${toHex(kp.publicKeyHash)}\n  Back this file up and keep the passphrase: losing both locks you out of Falcon-gated actions.`);
+  });
+
+// -------------------------------------------------------------------------------------- vault
+const vault = program.command("vault").description("create or show a vault");
+vault.command("create")
+  .description("create a vault and activate it with a Falcon proof of possession (2 txs)")
+  .option("--delay <secs>", "recovery delay in seconds (min 3600; 60 with --demo)")
+  .option("--demo", "demo vault: allows a recovery delay down to 60 s (labelled as demo)")
+  .option("--label <text>", "label (max 32 bytes)", "")
+  .action(async (o: { delay?: string; demo?: boolean; label: string }) => {
+    const c = await ctx(g());
+    const falcon = await loadFalcon(g());
+    const r = await createAndActivateVault(c, { falcon, vaultId: BigInt(g().vaultId ?? "1"), recoveryDelaySecs: o.delay ? Number(o.delay) : undefined, demo: o.demo, label: o.label });
+    report("create_vault", r.create);
+    report("activate_vault (Falcon proof of possession)", r.activate);
+    console.log(`vault         ${r.vault.toBase58()}\nvault signer  ${r.vaultSigner.toBase58()}   <- authorities and treasury go here`);
+  });
+vault.command("show").description("show vault state").action(async () => {
+  const c = await ctx(g());
+  const addr = resolveVault(g(), c.payer.publicKey);
+  const v = await fetchVault(c.connection, addr);
+  if (!v) throw new Error(`no vault at ${addr.toBase58()}`);
+  const now = BigInt(Math.floor(Date.now() / 1000));
+  console.log([
+    `vault            ${addr.toBase58()}  ${explorerAddress(addr)}`,
+    `vault signer     ${vaultSignerAddress(addr).toBase58()}`,
+    `owner (Ed25519)  ${v.owner.toBase58()}`,
+    `falcon key hash  ${toHex(v.falconPubkeyHash)}`,
+    `status           ${v.status}${v.demo ? "  [DEMO vault: short recovery delay]" : ""}`,
+    `nonce            ${v.nonce}`,
+    `recovery delay   ${v.recoveryDelaySecs} s`,
+    `label            ${v.label}`,
+    v.pendingRecovery
+      ? `RECOVERY PENDING -> new owner ${v.pendingRecovery.newOwner.toBase58()}, eta ${new Date(Number(v.pendingRecovery.etaUnix) * 1000).toISOString()} (${v.pendingRecovery.etaUnix > now ? `${v.pendingRecovery.etaUnix - now} s left; owner can cancel` : "ready to complete"})`
+      : "recovery         none pending",
+  ].join("\n"));
+});
+
+// --------------------------------------------------------------------------------------- lock
+const lock = program.command("lock").description("move an authority you hold to the vault signer and register it (1 tx)");
+lock.command("program <programId>").action(async (id: string) => {
+  const c = await ctx(g());
+  const v = resolveVault(g(), c.payer.publicKey);
+  report(`locked upgrade authority of ${id} -> vault signer ${vaultSignerAddress(v).toBase58()}`, await lockProgram(c, { vault: v, program: pk(id, "program id") }));
+});
+lock.command("mint <mint>")
+  .option("--freeze", "lock the freeze authority instead of the mint authority")
+  .option("--token-2022", "mint is Token-2022")
+  .action(async (mint: string, o: { freeze?: boolean; token2022?: boolean }) => {
+    const c = await ctx(g());
+    const v = resolveVault(g(), c.payer.publicKey);
+    const kind = o.freeze ? AuthorityKind.FreezeAuthority : AuthorityKind.MintAuthority;
+    report(`locked ${o.freeze ? "freeze" : "mint"} authority of ${mint}`, await lockMint(c, { vault: v, mint: pk(mint, "mint"), kind, tokenProgram: tokenProgram(o) }));
+  });
+
+// ------------------------------------------------------------------------------------ upgrade
+program.command("upgrade <programId>")
+  .description("upgrade a locked program: owner (Ed25519) + Falcon-512")
+  .option("--so <file>", "new program ELF: written to a buffer owned by the vault signer first")
+  .option("--buffer <address>", "existing buffer whose authority is already the vault signer")
+  .option("--without-falcon", "demo: try with a junk Falcon signature (simulated; must be rejected onchain)")
+  .action(async (id: string, o: { so?: string; buffer?: string; withoutFalcon?: boolean }) => {
+    const c = await ctx(g());
+    const v = resolveVault(g(), c.payer.publicKey), prog = pk(id, "program id");
+    let buffer = o.buffer ? pk(o.buffer, "buffer") : undefined;
+    if (o.withoutFalcon) {
+      // Any buffer address works for the demo: the program rejects the signature before touching it.
+      const spec = upgradeProgramSpec({ owner: c.wallet.publicKey, vault: v, program: prog, buffer: buffer ?? PROGRAM_ID });
+      const sim = await simulateFalconAction(c, spec, new NoFalconSigner());
+      if (sim.ok) { console.error("UNEXPECTED: upgrade without a valid Falcon signature was accepted"); process.exit(2); }
+      console.log(`try without Falcon -> rejected onchain: ${sim.errorName ?? "error"} (owner Ed25519 signature alone is not enough)`);
+      return;
+    }
+    if (!buffer) {
+      if (!o.so) throw new Error("give --so <file> or --buffer <address>");
+      const elf = readFileSync(o.so);
+      buffer = await writeBufferForVault(c, { vault: v, elf, onProgress: (d, t) => process.stderr.write(`\rwriting buffer ${d}/${t}`) });
+      process.stderr.write(`\nbuffer ${buffer.toBase58()} (authority: vault signer)\n`);
+    }
+    const falcon = await loadFalcon(g());
+    report(`upgraded ${id} (owner Ed25519 + Falcon-512)`, await upgradeProgram(c, { vault: v, program: prog, buffer, falcon }));
+  });
+
+program.command("unlock <programId>")
+  .description("move a program's upgrade authority out of the vault (owner + Falcon)")
+  .option("--to <address>", "new upgrade authority")
+  .option("--immutable", "make the program immutable instead (irreversible)")
+  .action(async (id: string, o: { to?: string; immutable?: boolean }) => {
+    if (!!o.to === !!o.immutable) throw new Error("give exactly one of --to <address> or --immutable");
+    const c = await ctx(g());
+    const falcon = await loadFalcon(g());
+    report(o.immutable ? `${id} is now immutable` : `upgrade authority of ${id} -> ${o.to}`,
+      await setProgramAuthority(c, { vault: resolveVault(g(), c.payer.publicKey), program: pk(id), newAuthority: o.to ? pk(o.to) : null, falcon }));
+  });
+
+// ------------------------------------------------------------------------------- tokens / SOL
+program.command("mint <mint> <toTokenAccount> <amount>")
+  .description("mint tokens with the vault's mint authority (owner + Falcon); amount in base units")
+  .option("--token-2022", "mint is Token-2022")
+  .action(async (mint: string, to: string, amount: string, o: { token2022?: boolean }) => {
+    const c = await ctx(g());
+    const falcon = await loadFalcon(g());
+    report(`minted ${amount} to ${to}`, await mintTo(c, { vault: resolveVault(g(), c.payer.publicKey), mint: pk(mint), to: pk(to), amount: BigInt(amount), tokenProgram: tokenProgram(o), falcon }));
+  });
+const transfer = program.command("transfer").description("move treasury funds held by the vault signer (owner + Falcon)");
+transfer.command("sol <to> <lamports>").action(async (to: string, lamports: string) => {
+  const c = await ctx(g());
+  const falcon = await loadFalcon(g());
+  report(`sent ${lamports} lamports to ${to}`, await transferSol(c, { vault: resolveVault(g(), c.payer.publicKey), to: pk(to), lamports: BigInt(lamports), falcon }));
+});
+transfer.command("token <mint> <fromTokenAccount> <toTokenAccount> <amount>")
+  .option("--token-2022", "mint is Token-2022")
+  .action(async (mint: string, from: string, to: string, amount: string, o: { token2022?: boolean }) => {
+    const c = await ctx(g());
+    const falcon = await loadFalcon(g());
+    report(`sent ${amount} to ${to}`, await transferToken(c, { vault: resolveVault(g(), c.payer.publicKey), mint: pk(mint), from: pk(from), to: pk(to), amount: BigInt(amount), tokenProgram: tokenProgram(o), falcon }));
+  });
+
+// ----------------------------------------------------------------------------------- recovery
+const recover = program.command("recover").description("Falcon-only recovery with a public delay; the owner can cancel");
+recover.command("start <newOwner>").description("Falcon key only; your keypair just pays the fee (needs --vault)").action(async (newOwner: string) => {
+  const c = await ctx(g());
+  const v = resolveVault(g(), c.payer.publicKey);
+  const falcon = await loadFalcon(g());
+  report(`recovery started -> new owner ${newOwner}`, await startRecovery(c, { vault: v, newOwner: pk(newOwner), falcon }));
+  const st = await fetchVault(c.connection, v);
+  if (st?.pendingRecovery) console.log(`  completes after ${new Date(Number(st.pendingRecovery.etaUnix) * 1000).toISOString()} unless the owner cancels`);
+});
+recover.command("cancel").description("owner (Ed25519) cancels a pending recovery").action(async () => {
+  const c = await ctx(g());
+  report("recovery cancelled", await cancelRecovery(c, { vault: resolveVault(g(), c.payer.publicKey) }));
+});
+recover.command("complete").description("anyone, after the delay").action(async () => {
+  const c = await ctx(g());
+  const v = resolveVault(g(), c.payer.publicKey);
+  report("recovery completed", await completeRecovery(c, { vault: v }));
+  const st = await fetchVault(c.connection, v);
+  console.log(`  owner is now ${st?.owner.toBase58()}`);
+});
+
+program.command("rotate-owner <newOwner>").description("hand the vault to a new Ed25519 owner (owner + Falcon)").action(async (newOwner: string) => {
+  const c = await ctx(g());
+  const falcon = await loadFalcon(g());
+  report(`owner -> ${newOwner}`, await rotateOwner(c, { vault: resolveVault(g(), c.payer.publicKey), newOwner: pk(newOwner), falcon }));
+});
+
+// ------------------------------------------------------------------------------- demo helpers
+program.command("ping <programId>").description("demo: call beacon and print its log").action(async (id: string) => {
+  const c = await ctx(g());
+  const t = await sendTx(c.connection, c.wallet, [new TransactionInstruction({ programId: pk(id), keys: [], data: Buffer.alloc(0) })]);
+  console.log((t.logs ?? []).filter((l) => l.startsWith("Program log:")).map((l) => l.slice(13)).join("\n"));
+  console.log(`  ${explorerTx(t.signature)}`);
+});
+
+/** Minimal authority readout; the full scanner (readiness score, Squads, Token-2022 extensions) is Prompt 6. */
+program.command("scan <address>").description("who controls this program or mint? (basic; full scanner in sdk/scan)").action(async (addr: string) => {
+  const conn = await connect(g());
+  const a = pk(addr);
+  const acc = await conn.getAccountInfo(a);
+  if (!acc) throw new Error("account not found");
+  const vaults = await conn.getProgramAccounts(PROGRAM_ID, { filters: [{ memcmp: { offset: 0, bytes: bs58(accountDiscriminator("Vault")) } }], dataSlice: { offset: 0, length: 0 } });
+  const signers = new Map(vaults.map((v) => [vaultSignerAddress(v.pubkey).toBase58(), v.pubkey.toBase58()]));
+  const describe = (k: PublicKey | null) => {
+    if (!k) return "None (Immutable / disabled)";
+    const vlt = signers.get(k.toBase58());
+    if (vlt) return `${k.toBase58()}  Quantum-locked (Candado vault ${vlt})`;
+    return `${k.toBase58()}  ${PublicKey.isOnCurve(k.toBytes()) ? "Quantum-exposed (single Ed25519 key)" : "Controlled by a program (PDA)"}`;
+  };
+  if (acc.owner.equals(BPF_LOADER_UPGRADEABLE) && acc.executable) {
+    const pd = await conn.getAccountInfo(programDataAddress(a));
+    const auth = pd && pd.data[12] === 1 ? new PublicKey(pd.data.subarray(13, 45)) : null;
+    console.log(`program ${addr}\n  upgrade authority: ${describe(auth)}`);
+  } else if ((acc.owner.equals(TOKEN_PROGRAM_ID) || acc.owner.equals(TOKEN_2022_PROGRAM_ID)) && acc.data.length >= 82) {
+    const co = (o: number) => (acc.data.readUInt32LE(o) === 1 ? new PublicKey(acc.data.subarray(o + 4, o + 36)) : null);
+    console.log(`mint ${addr}\n  mint authority:   ${describe(co(0))}\n  freeze authority: ${describe(co(46))}`);
+  } else console.log(`${addr}: not an upgradeable program or mint (owner ${acc.owner.toBase58()})`);
+});
+function bs58(b: Uint8Array): string {
+  const A = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+  let n = BigInt("0x" + (toHex(b) || "0")), s = "";
+  while (n > 0n) { s = A[Number(n % 58n)] + s; n /= 58n; }
+  for (const x of b) { if (x === 0) s = "1" + s; else break; }
+  return s;
+}
+
+program.parseAsync().catch((e: unknown) => {
+  if (e instanceof CandadoTxError) {
+    console.error(`error: ${e.message}`);
+    if (process.env.CANDADO_DEBUG) console.error(e.logs.join("\n"));
+  } else console.error(`error: ${(e as Error).message ?? e}`);
+  process.exit(1);
+});

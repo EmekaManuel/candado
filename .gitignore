@@ -20,3 +20,4 @@ test-ledger/
 .vercel/
 *.so
 .DS_Store
+*.key.json

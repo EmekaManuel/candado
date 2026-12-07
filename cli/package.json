@@ -1,0 +1,21 @@
+{
+  "name": "candado",
+  "version": "0.1.0",
+  "description": "Candado CLI: lock Solana program/mint authorities behind Ed25519 + Falcon-512 (devnet only, unaudited)",
+  "license": "MIT",
+  "type": "module",
+  "bin": { "candado": "./dist/index.js" },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && chmod +x dist/index.js",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@candado/sdk": "workspace:*",
+    "@solana/web3.js": "^1.99.0",
+    "commander": "^15.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^7.0.2"
+  }
+}

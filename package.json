@@ -1,0 +1,10 @@
+{
+  "name": "candado",
+  "private": true,
+  "packageManager": "pnpm@10.26.2",
+  "scripts": {
+    "build": "pnpm -r --filter ./sdk --filter ./cli run build",
+    "test": "pnpm -r --filter ./sdk run test",
+    "typecheck": "pnpm -r run typecheck"
+  }
+}
