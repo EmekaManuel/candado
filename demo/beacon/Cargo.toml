@@ -1,0 +1,24 @@
+[package]
+name = "beacon"
+version = "0.1.0"
+edition = "2021"
+description = "Demo program for Candado: `ping` logs its version. v1 by default, v2 with --features v2."
+publish = false
+
+[lib]
+crate-type = ["cdylib", "lib"]
+
+[features]
+v2 = []
+
+[dependencies]
+solana-program-entrypoint = "3"
+solana-account-info = "3"
+solana-pubkey = "3"
+solana-program-error = "3"
+solana-msg = "3"
+
+[workspace]
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_os, values("solana"))'] }

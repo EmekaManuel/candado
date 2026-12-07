@@ -16,5 +16,6 @@ solana-clock = "3.2"
 pqcrypto-falcon = "0.4.1"
 pqcrypto-traits = "0.3"
 sha2 = "0.10"
+solana-account = "4.3"
 
 [workspace]

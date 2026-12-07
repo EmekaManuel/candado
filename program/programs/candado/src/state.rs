@@ -36,3 +36,25 @@ pub struct Vault {
     /// Bump of the vault signer PDA [b"signer", vault].
     pub signer_bump: u8,
 }
+
+/// Borsh/`as u8` value = declaration order: 0 ProgramUpgrade, 1 MintAuthority, 2 FreezeAuthority.
+#[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, PartialEq, Eq, Debug, InitSpace)]
+pub enum AuthorityKind {
+    ProgramUpgrade,
+    MintAuthority,
+    FreezeAuthority,
+}
+
+/// PDA seeds: [b"asset", vault, asset, [kind]]. The kind byte is in the seeds so one mint can have
+/// both its mint and freeze authority registered. Informational: actions do not require a record
+/// (the CPI itself proves the vault signer holds the authority), and records are not closed when an
+/// authority moves out; clients must read live authority from the asset.
+#[account]
+#[derive(InitSpace)]
+pub struct AuthorityRecord {
+    pub vault: Pubkey,
+    pub asset: Pubkey,
+    pub kind: AuthorityKind,
+    pub registered_at: i64,
+    pub bump: u8,
+}

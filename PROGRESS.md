@@ -25,12 +25,39 @@ Cut order if behind: Token-2022 extension scanning, treasury transfers, owner ro
 Never cut: onchain Falcon verify, "try without Falcon" rejection, recovery with delay, threat model, tests.
 
 ## Done
+- Prompt 3 actions: register_authority; upgrade_program, set_program_authority, mint_to, set_mint_authority, transfer_sol, transfer_token (all through verify_falcon, vault signer PDA CPIs); demo/beacon v1/v2; scripts/beacon-write-buffer.sh; scripts/devnet-demo.cjs (temporary devnet driver). 46 action tests + 10 vault tests + 4 unit tests green. Devnet: beacon locked to the vault, upgraded to v2 through Candado, ping logs "beacon v2".
 - Prompt 2 vault core: program/programs/candado (Vault, message.rs, verify_falcon helper, create_vault, activate_vault); docs/MESSAGE_FORMAT.md + docs/message-vectors.json; 10 litesvm tests + 4 host unit tests green; deployed to devnet and smoke-tested with a JS (falcon512-js) signer. Spike program deleted (signer tool kept at program/signer).
 - Prompt 1 Falcon spike (program/spike): store_key + verify on devnet, Rust + JS signers cross-tested. See Measured numbers and Decisions.
 - Prompt 0 scaffold (repo layout, .gitignore, .env.example files, LICENSE, CREDITS.md).
 
 ## Next
-- Prompt 3: actions (beacon demo, register_authority, upgrade/authorities/mint/transfers). Wait for user confirmation before starting.
+- Prompt 4: recovery and rotation (init/cancel/complete_recovery, rotate_falcon_key + activate_rotated_key, rotate_owner, demo flag). Wait for user confirmation before starting.
+
+## Measured numbers (Prompt 3)
+- Program redeployed (404,784 B, account extended). Beacon: `B9kBRym3zWV9uSyUjiYA8jtJMkRD3TqJR4LdqWTEvimD`. Demo vault (owner = devnet CLI key, id 1): `Dx1mZGYXX6Qd1dRKiyN8Q4LnytZLZwEUR4xMhp2R4FqS`, vault signer `3Gf9FG35UN2dtgzyjsKBQ9SpNZGW1qLLLY32VFetSMLn`.
+- Devnet demo path:
+  - ping v1: https://explorer.solana.com/tx/5thjFbc9xUgZ6geFf6LCYWzuARvH1HmLjRCrEdfzMGjXs7Q8Ac5FvWNMAbdE79qFAk1rMNNC5sbGwmNvCHf1mYt4?cluster=devnet
+  - create_vault 99,899 CU / 1,194 B: https://explorer.solana.com/tx/3e4nzVJRosksXfJ4cxLpvuUsV5PAdsYojQn3e3meEQ468QgjM5nSZ8vuq1xmaFuTfzLYpjQE8iGf5x19UWSLaaCq?cluster=devnet
+  - activate_vault 327,795 CU / 934 B: https://explorer.solana.com/tx/4XPeCRwUTAUwn1Vw3HiMyyqm6a26rTa2nepfR2nWEJGvrusgJwuiVMSK5ZhcvdrfF88F6mrWfPZ8YEurKwSvNTxs?cluster=devnet
+  - beacon upgrade authority moved to vault signer with `solana program set-upgrade-authority` (old key signs, `--skip-new-upgrade-authority-signer-check`)
+  - register_authority 13,698 CU / 377 B: https://explorer.solana.com/tx/9V229xYh9EnjSp6RGE4Gpp3G9briWBAL9V9xCsrrj8ccgPN4G3N6F12pjms4hz39tubVf1Q3qeuALsTU1VNf5FF?cluster=devnet
+  - v2 buffer `BKvTgYa9vGA8YJzoRM7okPzas99Hy5YkPAsJRPdQSYpK` (authority = vault signer)
+  - **upgrade_program 340,002 CU / 1,166 B**: https://explorer.solana.com/tx/5QKoDdWXq5e3n7nn6MjNUxs83f1Joa8WkQ46BC4PJL2sgtmRC98xaXhFvsU53b2pt1tYDcBtPw5HMRb3hZvNjWuh?cluster=devnet
+  - ping -> "beacon v2": https://explorer.solana.com/tx/3Bn3TAdbCCgpDZYkMbVVcACCBKxoHNhnF2t8RFX8CoSxzAUhKkaKSwHyX4ZYvXhxZEkP73AZ5Bh6TbLskkSc7RRw?cluster=devnet
+- litesvm CU / legacy tx size (with a 450k compute-budget ix):
+
+| Instruction | CU | Tx bytes (of 1,232) |
+| --- | ---: | ---: |
+| register_authority | 12,348 | 417 |
+| upgrade_program (spill = owner) | 345,305 | 1,166 |
+| set_program_authority | 338,954 | 1,100 |
+| mint_to | 324,356 to 335,773 | 1,074 |
+| set_mint_authority | 323,678 | 1,067 |
+| transfer_sol | 331,949 | 1,041 |
+| transfer_token | 335,323 | 1,107 |
+
+- Every action fits a legacy tx; no staging account and no tx v1 needed. Largest is upgrade_program, 66 B headroom.
+- SDK compute limit: max ~351k observed + 30 percent = ~450k. The test helper and devnet driver use 450,000.
 
 ## Measured numbers (Prompt 2, devnet)
 - Candado program: `Ha9NHiH8RjLiUgJUDKvcUcgnAwHC1sbFMY2UpJ6qQMVd` — https://explorer.solana.com/address/Ha9NHiH8RjLiUgJUDKvcUcgnAwHC1sbFMY2UpJ6qQMVd?cluster=devnet (build: `cargo build-sbf --arch v3 --tools-version v1.56`, 252 KB)
@@ -52,6 +79,12 @@ Never cut: onchain Falcon verify, "try without Falcon" rejection, recovery with 
 - Transaction v1 (SIMD-0385, 4,096 B): NOT usable from our JS stack today. @solana/web3.js 1.x is legacy/v0 only; web3.js 3.2.1 and @solana/kit 8.6.0 (latest) show no v1 transaction support in their published types; only 8.7.0 canary builds exist (not evaluated). Not tested on devnet.
 
 ## Known issues
+- Spill must be the owner key in practice: a separate spill account adds 32 B and leaves only 34 B of headroom for upgrade_program.
+- Authority records are informational: actions don't require them and set_*_authority doesn't close them. Scanner/UI must read live authorities from the chain.
+- The devnet demo Falcon key is an UNENCRYPTED file at ~/.config/candado/devnet-demo.falcon.json (outside the repo). The Prompt 5 CLI replaces it with an encrypted key file.
+- Public devnet RPC rate limits: `solana program deploy --use-rpc` crawled for over 20 min and was killed. The default TPU path worked in a few minutes. Failed deploys leave buffers holding SOL; recover with `solana program close --buffers` (that recovered ~2.3 SOL on 2026-12-07).
+- Not tested on devnet yet: mint_to, set_mint_authority, transfer_sol, transfer_token, set_program_authority (only in litesvm). Prompt 5's integration script should cover them.
+- Tried `opt-level = "z"` to shrink the program: only 8 percent smaller and +5 to 10k CU per action, so reverted.
 - Layout note: Anchor workspace is `program/` with the crate at `program/programs/candado/` (not `program/src`), tests are a separate crate `program/tests` (needs stable Rust: litesvm 0.18 requires rustc 1.97+, the SBF toolchain is 1.89).
 - create_vault tx is 1,194 B (38 B headroom): it must be sent WITHOUT a compute-budget ix (needs ~101k CU, under the 200k default). Any new field in create_vault args could break this.
 - Vault key is passed as `Vec<u8>` (Borsh length prefix + 897 B), not `[u8; 897]`: a by-value array overflowed the 4 KiB SBF stack frame. `prepare_pubkey_into` is `#[inline(never)]` for the same reason.
@@ -63,6 +96,13 @@ Never cut: onchain Falcon verify, "try without Falcon" rejection, recovery with 
 - The spike key PDA cannot be closed (no close ix). Throwaway.
 
 ## Decisions
+- 2026-12-07: user confirmed the Prompt 2 decisions (12-byte zero-padded domain tag, genesis hash constant behind the `devnet` feature, explicit nonce argument).
+- Prompt 3: AuthorityRecord seeds are [b"asset", vault, asset, [kind]]. The kind byte is added to the CLAUDE.md seeds so one mint can register both its mint and freeze authority.
+- Prompt 3: args_hash keys are all instruction accounts in order, except sysvars, the system program and the loader (fixed by address constraints). The token program IS hashed (Token vs Token-2022). Full table in docs/MESSAGE_FORMAT.md.
+- Prompt 3: set_program_authority takes `make_immutable: bool` plus an optional `new_authority` account. Exactly one must be given (else ImmutableFlagMismatch). set_mint_authority allows None (fixed supply / no freeze) because args_hash binds it.
+- Prompt 3: buffer-authority rule: the loader requires buffer authority == programdata upgrade authority == signer. The buffer is written by the payer key and then handed to the vault signer PDA (scripts/beacon-write-buffer.sh). Only Candado can use it after that.
+- Prompt 3: a failed CPI after a valid Falcon check reverts the whole tx, so the nonce is not consumed (tested).
+- Prompt 3: New errors are appended to CandadoError so earlier error numbers stay stable.
 - Prompt 2: domain tag is `Candado_V1` + 2 NUL bytes (12 B). The spec text `"Candado_V1\0"` is 11 B but total must be 157 = 12 B tag. Documented in MESSAGE_FORMAT.md.
 - Prompt 2: cluster genesis hash is a hard-coded constant behind cargo feature `devnet` (default); no feature = compile error. Passing it in or storing it per vault adds no protection.
 - Prompt 2: Falcon-checked instructions take an explicit `nonce` argument, compared with vault.nonce BEFORE other checks. That is how a replayed signature yields `StaleNonce` instead of an opaque `BadFalconSignature`. Order: nonce, status, expiry, signature, then nonce += 1.

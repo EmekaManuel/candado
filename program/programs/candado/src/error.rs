@@ -22,4 +22,15 @@ pub enum CandadoError {
     RecoveryDelayTooShort,
     #[msg("Caller is not the vault owner")]
     NotOwner,
+    // ---- Prompt 3 (appended to keep earlier error numbers stable) ----
+    #[msg("Authority kind not valid for this instruction")]
+    InvalidAuthorityKind,
+    #[msg("make_immutable must be true exactly when no new authority is given")]
+    ImmutableFlagMismatch,
+    #[msg("Program account is not an upgradeable program")]
+    NotUpgradeableProgram,
+    #[msg("ProgramData account does not belong to this program")]
+    WrongProgramData,
+    #[msg("Account is not an initialized SPL Token / Token-2022 mint")]
+    NotAMint,
 }

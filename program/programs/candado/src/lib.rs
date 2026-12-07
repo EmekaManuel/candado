@@ -1,14 +1,18 @@
+pub mod actions;
 pub mod error;
 pub mod falcon;
 pub mod message;
+pub mod register;
 pub mod state;
 
+pub use actions::*;
 use anchor_lang::prelude::*;
 use error::CandadoError;
 use message::{args_hash, Action};
+pub use register::*;
 use solana_falcon512::{Falcon512Pubkey, FALCON_512_PUBKEY_LEN, FALCON_512_SIGNATURE_LEN};
 use solana_sha256_hasher::hash;
-use state::{Vault, VaultStatus, MIN_RECOVERY_DELAY_SECS};
+use state::{AuthorityKind, Vault, VaultStatus, MIN_RECOVERY_DELAY_SECS};
 
 declare_id!("Ha9NHiH8RjLiUgJUDKvcUcgnAwHC1sbFMY2UpJ6qQMVd");
 
@@ -82,6 +86,70 @@ pub mod candado {
             nonce: v.nonce
         });
         Ok(())
+    }
+
+    pub fn register_authority(ctx: Context<RegisterAuthority>, kind: AuthorityKind) -> Result<()> {
+        register::handle_register_authority(ctx, kind)
+    }
+
+    pub fn upgrade_program(
+        ctx: Context<UpgradeProgram>,
+        nonce: u64,
+        expiry_slot: u64,
+        falcon_sig: FalconSig,
+    ) -> Result<()> {
+        actions::handle_upgrade_program(ctx, nonce, expiry_slot, falcon_sig)
+    }
+
+    pub fn set_program_authority(
+        ctx: Context<SetProgramAuthority>,
+        make_immutable: bool,
+        nonce: u64,
+        expiry_slot: u64,
+        falcon_sig: FalconSig,
+    ) -> Result<()> {
+        actions::handle_set_program_authority(ctx, make_immutable, nonce, expiry_slot, falcon_sig)
+    }
+
+    pub fn mint_to(
+        ctx: Context<MintToCtx>,
+        amount: u64,
+        nonce: u64,
+        expiry_slot: u64,
+        falcon_sig: FalconSig,
+    ) -> Result<()> {
+        actions::handle_mint_to(ctx, amount, nonce, expiry_slot, falcon_sig)
+    }
+
+    pub fn set_mint_authority(
+        ctx: Context<SetMintAuthority>,
+        kind: AuthorityKind,
+        new_authority: Option<Pubkey>,
+        nonce: u64,
+        expiry_slot: u64,
+        falcon_sig: FalconSig,
+    ) -> Result<()> {
+        actions::handle_set_mint_authority(ctx, kind, new_authority, nonce, expiry_slot, falcon_sig)
+    }
+
+    pub fn transfer_sol(
+        ctx: Context<TransferSol>,
+        amount: u64,
+        nonce: u64,
+        expiry_slot: u64,
+        falcon_sig: FalconSig,
+    ) -> Result<()> {
+        actions::handle_transfer_sol(ctx, amount, nonce, expiry_slot, falcon_sig)
+    }
+
+    pub fn transfer_token(
+        ctx: Context<TransferToken>,
+        amount: u64,
+        nonce: u64,
+        expiry_slot: u64,
+        falcon_sig: FalconSig,
+    ) -> Result<()> {
+        actions::handle_transfer_token(ctx, amount, nonce, expiry_slot, falcon_sig)
     }
 }
 

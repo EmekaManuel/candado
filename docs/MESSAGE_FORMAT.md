@@ -47,7 +47,22 @@ Machine-readable vectors: [`message-vectors.json`](message-vectors.json). The SD
 **every account the instruction lists, in instruction order**. Binding the account list stops a valid signature
 being replayed against swapped accounts (for example a different destination).
 
-For INIT: no arguments; accounts are `[owner, vault]`. Other actions are defined as they are implemented.
+Sysvars, the system program and the upgradeable loader are not hashed (they are fixed by address
+constraints); the token program **is** hashed, because SPL Token vs Token-2022 changes what the action does.
+
+| Action | Instruction | Canonical args (bytes, in order) | Account keys (in order) |
+| --- | --- | --- | --- |
+| 0 INIT | `activate_vault` | none | owner, vault |
+| 1 UPGRADE | `upgrade_program` | none | owner, vault, vault_signer, program, program_data, buffer, spill |
+| 2 SET_PROGRAM_AUTHORITY | `set_program_authority` | `make_immutable` (1 byte, 0/1) | owner, vault, vault_signer, program, program_data, new_authority (only if present) |
+| 3 MINT_TO | `mint_to` | `amount` u64 LE | owner, vault, vault_signer, mint, to, token_program |
+| 4 SET_MINT_AUTHORITY | `set_mint_authority` | `kind` (1 = mint, 2 = freeze) then Borsh `Option<Pubkey>` (`00`, or `01` + 32 bytes) | owner, vault, vault_signer, mint, token_program |
+| 5 TRANSFER_SOL | `transfer_sol` | `amount` u64 LE (lamports) | owner, vault, vault_signer, to |
+| 6 TRANSFER_TOKEN | `transfer_token` | `amount` u64 LE (base units) | owner, vault, vault_signer, mint, from, to, token_program |
+
+`vault_signer` is the PDA `[b"signer", vault]` that holds the authorities and treasury. Actions 7 to 10 are
+defined in Prompt 4. The instruction data of every Falcon action is
+`discriminator || args (Borsh) || nonce u64 || expiry_slot u64 || falcon_sig [666]`.
 
 ## Cluster genesis hash
 
