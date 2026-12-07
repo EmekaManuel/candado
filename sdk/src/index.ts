@@ -9,3 +9,4 @@ export * from "./instructions.js";
 export * from "./external.js";
 export * from "./tx.js";
 export * from "./flows.js";
+export * from "./scan/index.js";

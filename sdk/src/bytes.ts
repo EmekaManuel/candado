@@ -27,6 +27,14 @@ export function fromHex(h: string): Uint8Array {
   if (h.length % 2 || /[^0-9a-f]/i.test(h)) throw new Error("bad hex");
   return Uint8Array.from(h.match(/../g) ?? [], (x) => parseInt(x, 16));
 }
+const B58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+/** Base58 of arbitrary bytes (RPC memcmp filters, short byte strings). */
+export function toBase58(b: Uint8Array): string {
+  let n = BigInt("0x" + (toHex(b) || "0")), s = "";
+  while (n > 0n) { s = B58[Number(n % 58n)] + s; n /= 58n; }
+  for (const x of b) { if (x === 0) s = "1" + s; else break; }
+  return s;
+}
 /** Anchor instruction discriminator: sha256("global:<name>")[0..8]. */
 export const ixDiscriminator = (name: string) => sha256(enc.encode(`global:${name}`)).slice(0, 8);
 /** Anchor account discriminator: sha256("account:<Name>")[0..8]. */

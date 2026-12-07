@@ -4,17 +4,18 @@
  * Ed25519 (your normal wallet) + Falcon-512 (post-quantum) signatures. DEVNET ONLY. UNAUDITED.
  */
 import {
-  AuthorityKind, BPF_LOADER_UPGRADEABLE, CandadoTxError, cancelRecovery, completeRecovery, createAndActivateVault, encryptFalconKey,
-  explorerAddress, explorerTx, FalconKeypair, fetchVault, lockMint, lockProgram, mintTo, NoFalconSigner, PROGRAM_ID, programDataAddress,
+  AuthorityKind, CandadoTxError, DEVNET_RPC, MAINNET_PUBLIC_RPC, cancelRecovery, completeRecovery, createAndActivateVault, encryptFalconKey,
+  explorerAddress, explorerTx, FalconKeypair, fetchVault, lockMint, lockProgram, mintTo, NoFalconSigner, PROGRAM_ID,
   rotateOwner, sendTx, setProgramAuthority, simulateFalconAction, startRecovery, TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID, toHex,
-  transferSol, transferToken, upgradeProgram, upgradeProgramSpec, vaultSignerAddress, writeBufferForVault, accountDiscriminator,
+  transferSol, transferToken, upgradeProgram, upgradeProgramSpec, vaultSignerAddress, writeBufferForVault,
   type SentTx,
 } from "@candado/sdk";
-import { PublicKey, TransactionInstruction } from "@solana/web3.js";
+import { Connection, PublicKey, TransactionInstruction } from "@solana/web3.js";
+import { connectionSource, detectCluster, scan, type ScanReport } from "@candado/sdk/scan";
 import { Command } from "commander";
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
-import { ctx, falconKeyPath, type GlobalOpts, loadFalcon, passphrase, resolveVault, connect } from "./config.js";
+import { ctx, falconKeyPath, type GlobalOpts, loadFalcon, passphrase, resolveVault } from "./config.js";
 
 const program = new Command();
 program
@@ -202,35 +203,47 @@ program.command("ping <programId>").description("demo: call beacon and print its
   console.log(`  ${explorerTx(t.signature)}`);
 });
 
-/** Minimal authority readout; the full scanner (readiness score, Squads, Token-2022 extensions) is Prompt 6. */
-program.command("scan <address>").description("who controls this program or mint? (basic; full scanner in sdk/scan)").action(async (addr: string) => {
-  const conn = await connect(g());
-  const a = pk(addr);
-  const acc = await conn.getAccountInfo(a);
-  if (!acc) throw new Error("account not found");
-  const vaults = await conn.getProgramAccounts(PROGRAM_ID, { filters: [{ memcmp: { offset: 0, bytes: bs58(accountDiscriminator("Vault")) } }], dataSlice: { offset: 0, length: 0 } });
-  const signers = new Map(vaults.map((v) => [vaultSignerAddress(v.pubkey).toBase58(), v.pubkey.toBase58()]));
-  const describe = (k: PublicKey | null) => {
-    if (!k) return "None (Immutable / disabled)";
-    const vlt = signers.get(k.toBase58());
-    if (vlt) return `${k.toBase58()}  Quantum-locked (Candado vault ${vlt})`;
-    return `${k.toBase58()}  ${PublicKey.isOnCurve(k.toBytes()) ? "Quantum-exposed (single Ed25519 key)" : "Controlled by a program (PDA)"}`;
+// --------------------------------------------------------------------------------------- scan
+program.command("scan <address>")
+  .description("which authorities does a program, mint or wallet depend on, and how quantum-exposed is each? (read-only)")
+  .option("--mainnet", "read mainnet (read-only; RPC from $CANDADO_MAINNET_RPC_URL, default the public endpoint)")
+  .option("--json", "print the full report as JSON")
+  .action(async (addr: string, o: { mainnet?: boolean; json?: boolean }) => {
+    const cluster = o.mainnet ? "mainnet" : "devnet";
+    const url = o.mainnet ? (process.env.CANDADO_MAINNET_RPC_URL ?? MAINNET_PUBLIC_RPC) : (g().url ?? process.env.CANDADO_RPC_URL ?? DEVNET_RPC);
+    const conn = new Connection(url === "devnet" || url === "d" ? DEVNET_RPC : url, "confirmed");
+    const actual = await detectCluster(conn);
+    if (actual !== cluster) throw new Error(o.mainnet ? "that RPC doesn't serve mainnet" : `that RPC serves ${actual}; use --mainnet for mainnet reads`);
+    const r = await scan(connectionSource(conn, cluster), pk(addr).toBase58());
+    if (o.json) { console.log(JSON.stringify(r, null, 2)); return; }
+    printReport(r);
+  });
+
+function printReport(r: ScanReport) {
+  const wrap = (t: string, indent: string, width = 100) => {
+    const out: string[] = [];
+    let line = "";
+    for (const w of t.split(" ")) {
+      if (line && (indent + line + " " + w).length > width) { out.push(indent + line); line = w; } else line = line ? `${line} ${w}` : w;
+    }
+    if (line) out.push(indent + line);
+    return out.join("\n");
   };
-  if (acc.owner.equals(BPF_LOADER_UPGRADEABLE) && acc.executable) {
-    const pd = await conn.getAccountInfo(programDataAddress(a));
-    const auth = pd && pd.data[12] === 1 ? new PublicKey(pd.data.subarray(13, 45)) : null;
-    console.log(`program ${addr}\n  upgrade authority: ${describe(auth)}`);
-  } else if ((acc.owner.equals(TOKEN_PROGRAM_ID) || acc.owner.equals(TOKEN_2022_PROGRAM_ID)) && acc.data.length >= 82) {
-    const co = (o: number) => (acc.data.readUInt32LE(o) === 1 ? new PublicKey(acc.data.subarray(o + 4, o + 36)) : null);
-    console.log(`mint ${addr}\n  mint authority:   ${describe(co(0))}\n  freeze authority: ${describe(co(46))}`);
-  } else console.log(`${addr}: not an upgradeable program or mint (owner ${acc.owner.toBase58()})`);
-});
-function bs58(b: Uint8Array): string {
-  const A = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
-  let n = BigInt("0x" + (toHex(b) || "0")), s = "";
-  while (n > 0n) { s = A[Number(n % 58n)] + s; n /= 58n; }
-  for (const x of b) { if (x === 0) s = "1" + s; else break; }
-  return s;
+  console.log(`${r.title}  ${r.address}  (${r.cluster})`);
+  console.log(wrap(r.summary, "  "));
+  for (const it of r.items) {
+    const asset = r.kind === "wallet" ? ` of ${it.asset}` : "";
+    console.log(`\n  [${it.icon}] ${it.label.padEnd(15)} ${it.role}${asset}${it.critical ? " (critical)" : ""}`);
+    console.log(`      held by: ${it.authority ?? "nobody"}`);
+    console.log(wrap(`what it can do: ${it.can}`, "      "));
+    for (const x of it.reasons) console.log(wrap(`- ${x}`, "      "));
+    if (it.controller.kind === "squads-v4") {
+      for (const m of it.controller.members) console.log(`        member ${m.key}  ${m.ed25519 ? "Ed25519" : "PDA"}  ${m.permissions.join(",")}`);
+    }
+    console.log(wrap(`next: ${it.next}`, "      "));
+  }
+  for (const n of [...r.notes, ...r.limits]) console.log(`\n${wrap(`note: ${n}`, "  ")}`);
+  for (const [k, v] of Object.entries(r.details)) console.log(`  ${k}: ${Array.isArray(v) ? v.join(", ") : v}`);
 }
 
 program.parseAsync().catch((e: unknown) => {

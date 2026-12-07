@@ -25,6 +25,16 @@ Cut order if behind: Token-2022 extension scanning, treasury transfers, owner ro
 Never cut: onchain Falcon verify, "try without Falcon" rejection, recovery with delay, threat model, tests.
 
 ## Done
+- Prompt 6 scanner + readiness score (docs/SCANNER.md):
+  - `sdk/src/scan` (also exported as `@candado/sdk/scan`, no Falcon/WASM, browser-safe):
+    - read-only `ScanSource` (connection, record, strict replay);
+    - decoders for upgradeable loader, loader v4, BPF loader 1/2, SPL mint, every Token-2022 mint extension authority, Squads v4 Multisig (layouts from the programs' source);
+    - controller resolution: Ed25519 / Candado vault signer / Squads v4 vault / other PDA. Candidates come from recent transactions and only count once the account decodes;
+    - status words + icons, plain-English reasons, "next" line, weighted score;
+    - wallet mode (programs + mints it controls; address-exposure note).
+  - `api/`: Web-standard `GET /api/scan?address=` (Vercel function `api/scan.ts`, local `node api/dev-server.ts`). Mainnet only, `MAINNET_RPC_URL` server-side and checked by genesis hash, 60 s cache (memory + `s-maxage`), per-IP rate limit, errors never echo upstream text. Tested live against the public mainnet RPC (MISS then HIT).
+  - CLI: `candado scan <address> [--mainnet] [--json]`.
+  - Fixtures: real mainnet + devnet data recorded with `sdk/scripts/record-fixtures.mjs` (`sdk/test/fixtures/`). 23 scanner tests + 6 API tests; sdk 37/37, api 6/6 green.
 - Prompt 5 SDK + CLI:
   - `sdk/` (@candado/sdk, ESM, Node + browser):
     - message builder matching the Rust vectors;
@@ -36,7 +46,7 @@ Never cut: onchain Falcon verify, "try without Falcon" rejection, recovery with 
     - high-level flows;
     - devnet guard (genesis hash check).
     - 14 vitest tests green, including 200 JS signatures verified by the Rust `pqcrypto-falcon` tool.
-  - `cli/` (`candado`): keygen, vault create/show, lock program|mint, upgrade (`--without-falcon`), unlock, mint, transfer sol|token, recover start|cancel|complete, rotate-owner, ping, scan (basic; Prompt 6 replaces it). Refuses mainnet by URL and by genesis hash.
+  - `cli/` (`candado`): keygen, vault create/show, lock program|mint, upgrade (`--without-falcon`), unlock, mint, transfer sol|token, recover start|cancel|complete, rotate-owner, ping, scan (replaced by the full scanner in Prompt 6). Refuses mainnet by URL and by genesis hash.
   - `scripts/integration-devnet.sh` passes end to end on devnet from a fresh wallet (see Measured numbers, Prompt 5).
   - Before Prompt 5, the Prompt 4 build was deployed to devnet (verified byte-identical with `solana program dump`), after releasing beacon from the old vault.
 - Prompt 4 recovery and rotation: init_recovery (Falcon only, any fee payer), cancel_recovery (owner), complete_recovery (anyone after eta), rotate_owner (owner + Falcon), stage_falcon_key / rotate_falcon_key / activate_rotated_key, demo flag. 11 recovery tests; full suite 67 litesvm + 4 unit tests green.
@@ -46,7 +56,28 @@ Never cut: onchain Falcon verify, "try without Falcon" rejection, recovery with 
 - Prompt 0 scaffold (repo layout, .gitignore, .env.example files, LICENSE, CREDITS.md).
 
 ## Next
-- Prompt 6: scanner and readiness score (program / mint incl. Token-2022 extensions / wallet; Squads v4 detection; mainnet reads via api/). Wait for user confirmation before starting.
+- Prompt 7: web app (Scan -> Lock -> Use -> Recover). Wait for user confirmation before starting.
+
+## Scanner results on the fixtures (Prompt 6, recorded 2026-12-07; neutral readout)
+| Target | Kind | Authority | Says | Score |
+| --- | --- | --- | --- | --- |
+| Solend `So1end…` | program | upgrade: single Ed25519 key `RY93…mJfh` | Quantum-exposed | 0 |
+| Drift `dRifty…` | program | upgrade: Squads v4 vault #0 of `7qip…JtM`, 4 of 5 voters (6 members, all Ed25519), 1 h time lock | Partly exposed | 50 |
+| Orca Whirlpools `whirL…` | program | upgrade: Squads v4 vault #0 of `BQsD…iEjF`, 5 of 9 voters (13 members, all Ed25519), 1 day time lock | Partly exposed | 50 |
+| Squads v4 `SQDS4…` | program | upgrade: none | Immutable | 100 |
+| Memo v2 `MemoSq…` | program (BPF loader 2) | none | Immutable | 100 |
+| Phoenix `PhoeNiX…` | program | upgrade: PDA `8mv7…itEq`; its transactions invoke Squads v3 (not decoded) | Unknown | 25 |
+| USDC `EPjF…Dt1v` | SPL mint | mint: single key; freeze: single key | Quantum-exposed ×2 | 0 |
+| BONK `DezX…B263` | SPL mint | mint: none; freeze: none | Immutable ×2 | 100 |
+| PYUSD `2b1k…4GXo` | Token-2022 mint | mint: single key; freeze + 9 extension authorities (close, permanent delegate, transfer fee ×2, confidential transfer, confidential transfer fee, transfer hook, metadata pointer, metadata update): one single key. All 11 match `spl-token display` | Quantum-exposed ×11 | 0 |
+| beacon `JAU2…aAT` (devnet) | program | upgrade: Candado vault signer of `52ip…NsM` (active, demo, 60 s delay) | Quantum-locked | 100 |
+| beacon `B9kB…vimD` (devnet) | program | upgrade: single key | Quantum-exposed | 0 |
+| mint `EL5N…i36` (devnet) | SPL mint | mint: Candado vault signer; freeze: none | Locked + Immutable | 100 |
+| vault `52ip…NsM` (devnet) | -> vault signer | holds beacon `JAU2…` | Quantum-locked | 100 |
+| devnet key `33aS…689y` | wallet | upgrade authority of beacon `B9kB…` and of the Candado program | Quantum-exposed ×2 | 0 |
+
+Other mainnet reads during development (not fixtures): Raydium AMM v4 / CLMM, Pump.fun, Kamino Lend: Squads v4 vaults (Partly exposed). Meteora DLMM: PDA whose transactions invoke Squads v3 (Unknown). Metaplex Token Metadata: Immutable. JUP and wSOL mints: Immutable.
+Scan time on the public mainnet RPC: Ed25519/immutable targets 0.2–1.3 s; Squads v4 1.5–3.5 s; undecoded PDAs up to the 20 s history budget (rate limits).
 
 ## Measured numbers (Prompt 5, devnet integration run, 2026-12-07)
 `bash scripts/integration-devnet.sh` -> ALL PASSED. Vault `52ipHxvaSJ5AuRFbCt7D9RaqyUxFcceNmuAEhxQ2BNsM`, signer `7dqPYVEhx9tugfR4GBnmrNH49n7nvnEvaiVu6bcq5EYv`, beacon `JAU2MU1R9ZkxCYYaH4YEP1SYUi51Y4g1xNjK2uU18aAT`, mint `EL5NeNVu5LE6EB2AvkRi1HNuoznSnKG2dw39kDbo4i36`.
@@ -135,6 +166,10 @@ CU varies ±3k between runs (PDA bump search). Every measured value is under the
 - Transaction v1 (SIMD-0385, 4,096 B): NOT usable from our JS stack today. @solana/web3.js 1.x is legacy/v0 only; web3.js 3.2.1 and @solana/kit 8.6.0 (latest) show no v1 transaction support in their published types; only 8.7.0 canary builds exist (not evaluated). Not tested on devnet.
 
 ## Known issues
+- Scanner: Squads v3, SPL Governance and other multisig programs aren't decoded (shown as Unknown with the programs listed). Squads v3 is common on mainnet (Phoenix, Meteora DLMM), so decoding it is a candidate stretch item.
+- Scanner: PDA resolution reads recent transactions. On the public RPCs that is slow and rate-limited (20 s budget; the report says how many weren't checked). A PDA with no recent history stays Unknown. The API should use a paid RPC.
+- Public devnet RPC returns 403 for `getProgramAccounts` on the token programs, so devnet wallet scans can't list mints there (the report says so). Upgradeable-loader listing works.
+- api/: cache and rate limit are in memory per instance. `vercel.json` is written but not deployed (needs the user's Vercel project + `MAINNET_RPC_URL`); verified locally with `node api/dev-server.ts`.
 - Devnet runs the Prompt 4 build. The Prompt 3 demo vault `Dx1mZGYX…` no longer deserializes and is abandoned. Beacon `B9kBRym3…` was released from it first, back to the devnet key. Vaults created from Prompt 5 on use the current layout.
 - stage_falcon_key, like create_vault, must be sent WITHOUT a compute-budget ix (1,179 B; with one it is 1,219 B).
 - Vault fields after `pending_recovery` shift by 73 B while a recovery is pending (Borsh Option). Clients must Borsh-decode, not read fixed offsets past `recovery_delay_secs`.
@@ -156,6 +191,11 @@ CU varies ±3k between runs (PDA bump search). Every measured value is under the
 - The spike key PDA cannot be closed (no close ix). Throwaway.
 
 ## Decisions
+- Prompt 6, score: points Locked 100 / Immutable 100 / Partly exposed 50 / Unknown 25 / Exposed 0. Weighted mean, critical authorities (upgrade, mint, permanent delegate) ×3. Squads v4 is downgraded to Exposed when threshold = 1 or an Ed25519 config authority exists (it can change members alone). An inactive Candado vault counts as Unknown, not locked.
+- Prompt 6, PDA identification: derive-and-compare against keys from recent transactions (Candado signer, Squads v4 vault indexes 0–7), then require the account to be owned by that program and decode. The scanner never names a "likely" controller; it lists the programs seen.
+- Prompt 6, single-key wording: "may be protected off-chain (HSM, MPC), but onchain one Ed25519 signature is enough". Factual and neutral for issuers whose keys are custodied.
+- Prompt 6, Token-2022 decoded by hand from the token-2022 interface source (no @solana/spl-token dependency, browser bundle stays small). Checked against `spl-token display` on PYUSD.
+- Prompt 6, API: Web-standard handler (runs on Vercel, Cloudflare or Node). Mainnet only; devnet scans run in the browser. `.ts` imports with Node 24 type stripping, so there's no build step for api/.
 - Prompt 5, JS Falcon: falcon512-js 2.0.2 (Emscripten build of the reference Falcon C code), loaded from `falcon/falcon.min.js`. `loadFalcon({ wasmBinary, locateFile })` lets the browser app hand over the WASM itself.
   - Cross-tested on every SDK test run: the Rust `pqcrypto-falcon` tool verifies 200 JS signatures.
   - Signatures are zero-padded to 666 B (the onchain format).

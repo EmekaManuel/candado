@@ -1,0 +1,21 @@
+{
+  "name": "candado-api",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Mainnet scan endpoint (read-only). RPC URL stays server-side.",
+  "type": "module",
+  "scripts": {
+    "dev": "node dev-server.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@candado/sdk": "workspace:*",
+    "@solana/web3.js": "^1.99.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

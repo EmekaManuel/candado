@@ -5,6 +5,8 @@ export const PROGRAM_ID = new PublicKey("Ha9NHiH8RjLiUgJUDKvcUcgnAwHC1sbFMY2UpJ6
 export const DEVNET_GENESIS_HASH = "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG";
 export const MAINNET_GENESIS_HASH = "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d";
 export const DEVNET_RPC = "https://api.devnet.solana.com";
+/** Public mainnet endpoint, used only for read-only scans (rate limited; set your own RPC for speed). */
+export const MAINNET_PUBLIC_RPC = "https://api.mainnet-beta.solana.com";
 
 export const BPF_LOADER_UPGRADEABLE = new PublicKey("BPFLoaderUpgradeab1e11111111111111111111111");
 export const TOKEN_PROGRAM_ID = new PublicKey("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA");
