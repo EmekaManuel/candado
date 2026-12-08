@@ -10,7 +10,7 @@ Candado is a Solana program, plus a TypeScript SDK, CLI, scanner and web app. It
 |---|---|
 | Live demo | [candado-two.vercel.app](https://candado-two.vercel.app) (devnet; connect a wallet set to devnet) · [Mainnet scan API](https://candado-two.vercel.app/api/scan?address=MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr) |
 | Demo video | TODO(demo video URL) |
-| Proof | [Upgrade with both keys](https://explorer.solana.com/tx/ofGMYMCNW4hKNtmHjBcwG13LgBHZk5pdr41cYgxrUKprSUQTp8s8M2LEbwZi9G8qH6DGiWzKJrMWwcb5B5AdGyB?cluster=devnet) · [Squads 2-of-3 + Falcon upgrade](https://explorer.solana.com/tx/4hMykXpMhNPewMozAa3EfyKAv7q6pzHsSqf5dTJ24cdxHgnFus3hY432dcuyxBqsvrkodVWLK4twNdU4zB9uWGKG?cluster=devnet) · [Refused without Falcon](https://explorer.solana.com/tx/MxodBjYYUxJjt74X4VLQPxXoMUdUpdDNMxBuQ4jyENjKKz9oLxeyLoX8BW6QTXk95FdAXEoytD9StZHFByc22EV?cluster=devnet) · [Program on devnet](https://explorer.solana.com/address/Ha9NHiH8RjLiUgJUDKvcUcgnAwHC1sbFMY2UpJ6qQMVd?cluster=devnet) |
+| Proof | [Every action on devnet](#every-action-on-devnet-8-dec-2026) · [Live web app run](#live-web-app-8-dec-2026) · [Upgrade with both keys](https://explorer.solana.com/tx/ofGMYMCNW4hKNtmHjBcwG13LgBHZk5pdr41cYgxrUKprSUQTp8s8M2LEbwZi9G8qH6DGiWzKJrMWwcb5B5AdGyB?cluster=devnet) · [Squads 2-of-3 + Falcon upgrade](https://explorer.solana.com/tx/4hMykXpMhNPewMozAa3EfyKAv7q6pzHsSqf5dTJ24cdxHgnFus3hY432dcuyxBqsvrkodVWLK4twNdU4zB9uWGKG?cluster=devnet) · [Refused without Falcon](https://explorer.solana.com/tx/MxodBjYYUxJjt74X4VLQPxXoMUdUpdDNMxBuQ4jyENjKKz9oLxeyLoX8BW6QTXk95FdAXEoytD9StZHFByc22EV?cluster=devnet) · [Program on devnet](https://explorer.solana.com/address/Ha9NHiH8RjLiUgJUDKvcUcgnAwHC1sbFMY2UpJ6qQMVd?cluster=devnet) |
 | SDK | [`@candado/sdk` on npm](https://www.npmjs.com/package/@candado/sdk) |
 | Docs | [Threat model](docs/THREAT_MODEL.md) · [Message format](docs/MESSAGE_FORMAT.md) · [Scanner](docs/SCANNER.md) |
 | Launch post | TODO(X post URL) |
@@ -40,8 +40,11 @@ The same flow also runs with a **Squads v4 2-of-3 multisig as the vault owner**:
 
 From the same vault, a transfer signed by the owner's wallet without a valid Falcon signature failed onchain with `BadFalconSignature` ([tx](https://explorer.solana.com/tx/MxodBjYYUxJjt74X4VLQPxXoMUdUpdDNMxBuQ4jyENjKKz9oLxeyLoX8BW6QTXk95FdAXEoytD9StZHFByc22EV?cluster=devnet)).
 
+On 8 Dec 2026 we ran **every one of the program's actions on devnet** with the published SDK's compute limits ([table](#every-action-on-devnet-8-dec-2026)). We also ran **the live web app end to end in a browser**: lock a mint and a program, an onchain refusal of "Try without Falcon", then mint, upgrade and transfer with both keys, and a Falcon-only recovery ([table](#live-web-app-8-dec-2026)). Each Falcon-checked action costs **183–220k CU**.
+
 Reproduce it:
 - end to end on devnet: [`scripts/integration-devnet.sh`](scripts/integration-devnet.sh) (needs a funded devnet keypair);
+- every action: [`scripts/squads/all-actions-devnet.ts`](scripts/squads/all-actions-devnet.ts); Squads owner: [`scripts/squads/squads-owner-e2e.ts`](scripts/squads/squads-owner-e2e.ts); live web app: [`scripts/browser/live-e2e.mjs`](scripts/browser/live-e2e.mjs);
 - offline: the LiteSVM test `beacon_single_key_to_candado_upgrade_v2` in [`program/tests/tests/actions.rs`](program/tests/tests/actions.rs).
 
 ## What it does
@@ -88,13 +91,14 @@ solana find-program-derived-address Ha9NHiH8RjLiUgJUDKvcUcgnAwHC1sbFMY2UpJ6qQMVd
 
 So the only way to upgrade `beacon` is through the Candado program. Open the [upgrade transaction](https://explorer.solana.com/tx/ofGMYMCNW4hKNtmHjBcwG13LgBHZk5pdr41cYgxrUKprSUQTp8s8M2LEbwZi9G8qH6DGiWzKJrMWwcb5B5AdGyB?cluster=devnet) to see the Candado instruction invoke the loader's upgrade.
 
-**3. Watch it refuse.** Real devnet transactions that failed onchain on 7 Dec 2026:
+**3. Watch it refuse.** Real devnet transactions that failed onchain on 7–8 Dec 2026:
 
 | Attempt | Program log | Check |
 |---|---|---|
 | Owner's wallet signs, Falcon signature missing | `Error Code: BadFalconSignature. Error Number: 6000. Error Message: Falcon signature did not verify.` | [tx](https://explorer.solana.com/tx/MxodBjYYUxJjt74X4VLQPxXoMUdUpdDNMxBuQ4jyENjKKz9oLxeyLoX8BW6QTXk95FdAXEoytD9StZHFByc22EV?cluster=devnet) |
 | The former owner's key, after a Falcon recovery moved the vault | `Error Code: NotOwner. Error Number: 6009. Error Message: Caller is not the vault owner.` | [tx](https://explorer.solana.com/tx/49PxJjNGBeQnX5nNVzQXjRz6Ej6QpRSnsyrTFuZ19U4Bqe2ppkz7N1KuEiEsT7mscSDnZ872ynQ8v86MmumxSGgz?cluster=devnet) |
 | A Squads 2-of-3 multisig approves an upgrade, Falcon signature invalid | `Error Code: BadFalconSignature. Error Number: 6000.` (Candado, inside Squads `vault_transaction_execute`) | [tx](https://explorer.solana.com/tx/4UAMTBnWiVjEBDEEDenENYveNfnQc4fu6YPSxMNxtpeZTVooSN82pGgTD1jUs8JFvCVEcQiJ5cFj7aL5mmqUXMfv?cluster=devnet) |
+| The web app's "Try without Falcon" button on a beacon upgrade (live site, 8 Dec) | `Custom(6000)` = `BadFalconSignature`, 25,461 CU | [tx](https://explorer.solana.com/tx/4uKioVhJTFH2gXWFVL8m6duryT2nJkyPnyFYomMn4jvFUCYAFL457mhimk7Jtcmv3KYdHRz7VH5nL27BXHt9NWdk?cluster=devnet) |
 | The web app's "Try without Falcon" button (live site, mint) | `Custom(6000)` = `BadFalconSignature`, 27,026 CU | [tx](https://explorer.solana.com/tx/5Vyn5CkoncoJchXjfZVgd2WFhVUjUmHQxRQCeTSVAM17J2gVMmpFTP1A2PDdvuD9nYi2B6dRwVxoMiqFAPqoe1e4?cluster=devnet) |
 
 **4. Run the tests offline** (Node 24 and pnpm 10; no network after install):
@@ -144,9 +148,9 @@ The trade-offs are in the [threat model](docs/THREAT_MODEL.md#what-each-actor-ca
 
 | Requirement (brief's words) | Evidence | Code |
 |---|---|---|
-| "smart wallets and multisigs that also require a post-quantum signature" | Vault actions need owner Ed25519 + Falcon-512 verified onchain: [upgrade](https://explorer.solana.com/tx/4p21PvM4B7QtUPJjS4fMQHLyMPqhYrPYA5MbCix442skKSTu39VSTyepEbUgMSyXKQunyYFB7m41oq184236BdEY?cluster=devnet), [mint](https://explorer.solana.com/tx/2ZCauvUXJpsVBRVsVnXiX7jtyp58fMuGGLL1tia89NuCVaMDj1MvrgoE5232bku7MqQrbbTf8zJGxqu1qenerj4V?cluster=devnet), [transfer](https://explorer.solana.com/tx/4dGYs4w13t7GyYEiK8qBHUY4fPXkLi42KiBANiC15F2uaRAtVVSDYCznueFZ6a8x7KgH8Sx3KrUcpVfuLmvAavdP?cluster=devnet) | [`actions.rs`](program/programs/candado/src/actions.rs) |
+| "smart wallets and multisigs that also require a post-quantum signature" | Vault actions need owner Ed25519 + Falcon-512 verified onchain: [upgrade](https://explorer.solana.com/tx/ofGMYMCNW4hKNtmHjBcwG13LgBHZk5pdr41cYgxrUKprSUQTp8s8M2LEbwZi9G8qH6DGiWzKJrMWwcb5B5AdGyB?cluster=devnet), [mint](https://explorer.solana.com/tx/26Ea1J16ZGxpYyEB8wTqMtr8XeQ4u7pLtwEctEwuRkj6WkT1h72nLmqSR6B3NfMLmK2xn8cSDLbNPUkaX5SbK6ff?cluster=devnet), [transfer](https://explorer.solana.com/tx/3rhDFN6UFpyQpsncN5aVJpAioN9H8h9Rc7HFJtZ6FWeLnTATgoKgJPE6APW35qRqyhRu4AmPYmHaDCdS8z9g47GW?cluster=devnet); with a [Squads 2-of-3 owner](https://explorer.solana.com/tx/4hMykXpMhNPewMozAa3EfyKAv7q6pzHsSqf5dTJ24cdxHgnFus3hY432dcuyxBqsvrkodVWLK4twNdU4zB9uWGKG?cluster=devnet); [every action](#every-action-on-devnet-8-dec-2026) | [`actions.rs`](program/programs/candado/src/actions.rs) |
 | Negative: Ed25519 alone can't act | `BadFalconSignature` onchain ([tx](https://explorer.solana.com/tx/MxodBjYYUxJjt74X4VLQPxXoMUdUpdDNMxBuQ4jyENjKKz9oLxeyLoX8BW6QTXk95FdAXEoytD9StZHFByc22EV?cluster=devnet)); test `bad_falcon_signature` per action | [`actions.rs` tests](program/tests/tests/actions.rs) |
-| "post-quantum signatures in wallets" | Falcon-512 key generation and signing built into the web app (WASM), with an encrypted backup file (scrypt + AES-256-GCM); app not yet redeployed | [`app/src/Lock.tsx`](app/src/Lock.tsx), [`sdk/src/keyfile.ts`](sdk/src/keyfile.ts) |
+| "post-quantum signatures in wallets" | Falcon-512 key generation and signing built into the web app (WASM), with an encrypted backup file (scrypt + AES-256-GCM); live at [candado-two.vercel.app](https://candado-two.vercel.app) and [verified in a browser](#live-web-app-8-dec-2026) | [`app/src/Lock.tsx`](app/src/Lock.tsx), [`sdk/src/keyfile.ts`](sdk/src/keyfile.ts) |
 
 ### Readiness (supporting)
 
@@ -165,7 +169,7 @@ The trade-offs are in the [threat model](docs/THREAT_MODEL.md#what-each-actor-ca
 | Criterion | Evidence |
 |---|---|
 | Real problem | Single-key and all-Ed25519 authorities in [recorded mainnet fixtures](sdk/test/scan.test.ts) |
-| Working end-to-end demo | [`scripts/integration-devnet.sh`](scripts/integration-devnet.sh) passed from a fresh wallet on 7 Dec 2026; every step is in [Proof](#proof). The live web app's Lock → Use (mint, upgrade, transfer) → Recover flow passed in headless Chrome ([`scripts/browser/live-e2e.mjs`](scripts/browser/live-e2e.mjs)); a Squads v4 owner passed end to end ([`scripts/squads`](scripts/squads)) |
+| Working end-to-end demo | [`scripts/integration-devnet.sh`](scripts/integration-devnet.sh) passed from a fresh wallet on 7 and 8 Dec 2026; every step is in [Proof](#proof). All 17 action types ran on devnet ([table](#every-action-on-devnet-8-dec-2026)). The live web app's Lock → Use (mint, upgrade, transfer) → Recover flow passed in headless Chrome ([`scripts/browser/live-e2e.mjs`](scripts/browser/live-e2e.mjs)); a Squads v4 owner passed end to end ([`scripts/squads`](scripts/squads)) |
 | Sound cryptography | Falcon is not hand-rolled: verify with Blueshift `solana_falcon512`, sign with the Falcon reference code (WASM) cross-checked against PQClean. Domain-separated, nonce-bound messages. The verifier rejects all 40,035 one-byte changes to a signed message (`verifier_rejects_every_single_byte_change_to_a_signed_message`) |
 | Quality of execution | 69 LiteSVM + 9 host + 1 fixture tests in Rust, 44 SDK + 6 API tests; [threat model](docs/THREAT_MODEL.md) with findings and fixes |
 
@@ -194,6 +198,50 @@ Vault `FAqS5ip3KZqgCCg9FrULstDRkeCeJx9DaZs2zKzMcvfm`, beacon `4YVt8t8xMZ64S5q3wM
 #### Why the CU figure dropped from ~320k
 
 Earlier builds measured 317–343k CU per Falcon action. The cause was our build profile: the workspace sets `overflow-checks = true` for release, and that also applied to the `solana_falcon512` dependency, adding overflow checks to the arithmetic in its NTT and SHAKE256 inner loops (about 144k CU). [`program/Cargo.toml`](program/Cargo.toml) now builds only the verifier crate the way its authors build and benchmark it (`[profile.release.package.solana-falcon512] overflow-checks = false`); Candado's own code keeps overflow checks. The test `sbf_verifier_rejects_corrupted_signatures_and_messages` runs the SBF build against 384 corrupted signatures and 64 messages with a different expiry slot to show the verifier still rejects them all. The earlier 7 Dec run (vault `FFXJht7G…c1U5`, same flow at ~320k CU) remains on devnet.
+
+### Every action on devnet (8 Dec 2026)
+
+[`scripts/squads/all-actions-devnet.ts`](scripts/squads/all-actions-devnet.ts) runs each instruction once from a fresh owner, using the compute limits shipped in `@candado/sdk` 0.1.1 (devnet maximum + 30%). Vault `BjxYGmeTZS59duCJruLQmVQrXDp1e5edhQWuFMoUbnvX`, summary in [`docs/evidence/all-actions-devnet.json`](docs/evidence/all-actions-devnet.json).
+
+| Action | Signed by | Cost | Check it |
+|---|---|---|---|
+| Create vault | owner | 60,712 CU, 1,195 B | [tx](https://explorer.solana.com/tx/4xiowBovetYMpcwyrVQPE8kNuffBXEFe3uxL7pikdFFjUhh43ThZH3GiZCnGzCZPbRktDGxFq3BHs35WzDcUKDx9?cluster=devnet) |
+| Activate (Falcon proof of possession) | owner + Falcon | 183,318 CU, 934 B | [tx](https://explorer.solana.com/tx/4Kb1kew4AUaDzmzSJ33Z9eC8WpTRDRNasPWjcm7dAJu4xkAdtDJ8J4boMtvsNDJHuNWRsnsWFSJv7Y47aNnfpB5Z?cluster=devnet) |
+| Lock + register a mint authority | owner | 10,994 CU, 457 B | [tx](https://explorer.solana.com/tx/2XY7LMDY3tdhMyhfBMacBHNejZ8HSiTuaU1pkMgUhZERyELem4nrfUhUCD7VzYgku2ZXsnUQDpY66spBLqxWJUbv?cluster=devnet) |
+| Lock + register a freeze authority | owner | 10,992 CU, 457 B | [tx](https://explorer.solana.com/tx/SeGYjFYdu7byMSJhR8jVUs5eWwMWBBQYbizcvFANXJZZBXrNhWwegnF8Spajb7yD9Z221oaDVBCernxcMv6oPNH?cluster=devnet) |
+| Mint to the treasury token account | owner + Falcon | 200,464 CU, 1,074 B | [tx](https://explorer.solana.com/tx/MPVyUz35U5sfnSbdvHqpdATMwwr4KDXR4pF47kNnGD8Nbac3X7fmyLfSzyX65o9Ugkzp8sQ7uGsVjoFkpswopZN?cluster=devnet) |
+| Treasury sends SPL tokens | owner + Falcon | 190,501 CU, 1,107 B | [tx](https://explorer.solana.com/tx/2ki36eVdhgrr6GLYVLEMztMEv9Tp16WXeSZNYPCxUFhCrbBjpLYHGaocAWz3xsZMj9UKzKFu7dKbSBQpekd4uVJh?cluster=devnet) |
+| Move the freeze authority out | owner + Falcon | 199,328 CU, 1,067 B | [tx](https://explorer.solana.com/tx/5bXwEy4NDe8QjhzPmQzcWAaj9ySdev2pjPkKKiJd6EGpqchv413gM8JwuDKn4wAUcbhjGbXP6bkD518SVfgceWvK?cluster=devnet) |
+| Move the mint authority out | owner + Falcon | 189,282 CU, 1,067 B | [tx](https://explorer.solana.com/tx/5ER8EtC9nW6szMfY1v3pMuwdbeqjd6ypUUaj1ZrxxeavzB6cH9hZcXiUHfKTWV31mDgjr6itsDJmZVjzZkpXqJhJ?cluster=devnet) |
+| Lock + register a program upgrade authority | owner | 16,253 CU, 459 B | [tx](https://explorer.solana.com/tx/33XHCpENpeMaLaKMehbXbtL1v6PWufmAafr8yq6oKbpo7F5Y1aMeh6Fes93yXc8Ni4wZfKCvW567x4JajA1QACsP?cluster=devnet) |
+| Move the upgrade authority out | owner + Falcon | 207,415 CU, 1,068 B | [tx](https://explorer.solana.com/tx/3dQDe7x3i6JAwB6DpdZjPhzFyQFNtXD9mVW4Wzd7qEv6Cg8rPNEgBKxsjMqwnmAzESnUHiz7BGHLJ3JMwCpnLLZw?cluster=devnet) |
+| Treasury sends SOL | owner + Falcon | 197,978 CU, 1,009 B | [tx](https://explorer.solana.com/tx/4vZH7JhGp6T59Q7LwR59gzSQEv5f5vsx8VPKZAHbknsDbpMZMsnNpBzQG2SUKyvV3j9V3E24o3MuHkoVXFWHh3bi?cluster=devnet) |
+| Start recovery (Falcon only) | Falcon only | 195,383 CU, 966 B | [tx](https://explorer.solana.com/tx/4wo6f5ZTLo21Wg3eZa4McA7FXUatAJWLEcnRDQcGc8rVLYmbjqufU5wMyxCVHLNsFBQwFw9xxQUJo5GjesSVLNb9?cluster=devnet) |
+| Owner cancels recovery | owner | 3,456 CU, 251 B | [tx](https://explorer.solana.com/tx/4D5WBpUT9APiVJdi1VVxt3SNbJuNGMzCMs1LZ1ZF8CL2BjnX4DPpm8WKuvBs4cS5CzmZgc1bsmENY4ai83S8A6bZ?cluster=devnet) |
+| Stage a new Falcon key | owner | 60,131 CU, 1,179 B | [tx](https://explorer.solana.com/tx/Dt3JYd2J8kM8sN6nwJzpYNNifR9vSN2DeqbTH6gbVC4TYeCaiXgUC9vyZGwNT5ZU7ZuAu4uNGydVo6MdiLAUffp?cluster=devnet) |
+| Old Falcon key approves the new one | owner + Falcon | 186,359 CU, 967 B | [tx](https://explorer.solana.com/tx/2w1t8CM9XFAeANaAUBjmRedZUcVo8wUf2pBp7GSBFXBG9N5RNcSE71XSKtCZtZmaCAytem1hdKvNwDbGuKvLuMhs?cluster=devnet) |
+| New Falcon key proves possession | owner + Falcon | 186,969 CU, 967 B | [tx](https://explorer.solana.com/tx/RyUCT9KNtCuECXv9anKq5bB8nE2UjKuP1j5kNKCEB2CJ8JsBjpLSKTvKGxeSLTBbsH9V8xjX4KTbwEVsTUnJWmk?cluster=devnet) |
+| Hand the vault to a new owner (signed with the new Falcon key) | owner + Falcon | 185,521 CU, 966 B | [tx](https://explorer.solana.com/tx/5r5q3WSV5gL43ZC7ZLjLVLj1XggoXYETEjaiT2Uh8my8DxUcRdpAehCgZyksQQLpjPbpE7YZ77F6Ad1RWYopA6us?cluster=devnet) |
+
+### Live web app (8 Dec 2026)
+
+[`scripts/browser/live-e2e.mjs`](scripts/browser/live-e2e.mjs) drove [candado-two.vercel.app](https://candado-two.vercel.app) in headless Chrome. It used a throwaway devnet wallet (a Wallet Standard wallet whose key existed only for the run, with its SOL returned afterwards) and a Falcon key generated in the page. The script checks every refusal against devnet history, not just the page text. Screenshots: [refusal](docs/screenshots/live/try-without-falcon.png), [countdown](docs/screenshots/live/recovery-countdown.png), [completed](docs/screenshots/live/recovery-complete.png).
+
+| Step in the app | Cost | Check it |
+|---|---|---|
+| Create vault | 56,212 CU | [tx](https://explorer.solana.com/tx/9zxk23brYrbfWpqqUtBbeobp7oPoSHvpVoYAoNDDpmeXq6jas9JiuFrseDLYimeNdpyPGRaFG4CH782GMFYnZUn?cluster=devnet) |
+| Activate with the in-browser Falcon key | 193,415 CU | [tx](https://explorer.solana.com/tx/2xT9ZPPFGtGDfY4Bc5bTLmeC5FsGPbGW7Wmthkiqhnagsbb34A4VfPrJBzR6yPx3guuwuFKvoWNDtS24yeW7K8GR?cluster=devnet) |
+| Lock + register the test mint | 12,494 CU | [tx](https://explorer.solana.com/tx/3pW1Uz598AAXHVM6woCJ3MavazaRSJuTvsGadeQEywzbmDvQhssAdPAE9C2eZ5ZpKqNEZBMnEgtBokMwYUSaqTDx?cluster=devnet) |
+| "Try without Falcon" on a mint: **refused onchain** (`Custom(6000)`) | 31,543 CU | [tx](https://explorer.solana.com/tx/66RcQyHPeVbYxETPCNhMZ8dtHj6BZgajaXKHCJd9XFzpCPZCN92gsbRRRi7VnFDiXRDEJcG7nMzypuNCEFbSZDVs?cluster=devnet) |
+| Mint with both keys | 218,179 CU | [tx](https://explorer.solana.com/tx/4nY75dpfqr5z57nzRJypJ68nwLjW3tr3m36VfCrjW4Ec1qy3rM3jQB6uqEy9mRui6KAJT1gnpNBvoh9Y5fqBc6Mn?cluster=devnet) |
+| Lock + register the demo beacon (deployed from the browser) | 14,753 CU | [tx](https://explorer.solana.com/tx/5UgpmQK8ya3PYHJaHNEoqH8jBXHH14PWJAf4Y9PGw6yUUddeZSgQo7uhBFumnBsirYnZb89Tfmyaaiu2cYLv8qHc?cluster=devnet) |
+| "Try without Falcon" on the upgrade: **refused onchain** (`Custom(6000)`) | 25,461 CU | [tx](https://explorer.solana.com/tx/4uKioVhJTFH2gXWFVL8m6duryT2nJkyPnyFYomMn4jvFUCYAFL457mhimk7Jtcmv3KYdHRz7VH5nL27BXHt9NWdk?cluster=devnet) |
+| Upgrade beacon v1 → v2 with both keys (ping log then reads `beacon v2`) | 209,101 CU | [tx](https://explorer.solana.com/tx/vcKa1Z8LYqUtfWgkVCwXXEczPYDkVJyPwdLY69ahhKt6yiuPGMiiX2Sz4W4jPP39orpkXEsS9yRkzQ2MFWJRRUK?cluster=devnet) |
+| Treasury transfer with both keys | 197,229 CU | [tx](https://explorer.solana.com/tx/4Wx2rtc7g79M8A2icyWu92zoUqK8XjuTBqxpniN75PmjgteEPkFxKXtGvpgzimUbeH8cNCZKT71BcMSytEbxoUtN?cluster=devnet) |
+| Start recovery with Falcon only (countdown shown) | 195,365 CU | [tx](https://explorer.solana.com/tx/BQ3Nv3YBa8uAwbwADhCtaVB28bcFKahmLRyXjQikUoyzyN19GTM5a7acwm25JWSANQF8XRQcGGxyC8zAwqTJtCF?cluster=devnet) |
+| Owner cancels | 3,456 CU | [tx](https://explorer.solana.com/tx/46Qxt6xgw17L3qQ5Zr3hzSJNihQWzA2KE4i19D6mPc5ZR63qAZiy9Ruv6gfgjBnzcZKPmfuhy2jV6nMN1NkUCyMU?cluster=devnet) |
+| Start again, wait out the 60 s demo delay | 185,780 CU | [tx](https://explorer.solana.com/tx/nReEPSYmsZWwxqUnr9XCLUa8wf6fHUn3SSUdvHMqQCuekmrCDeG9Dia5ApWDH6L2gHn9aCNqfL35f34coM1Qzc6?cluster=devnet) |
+| Complete recovery: the new owner holds the vault | 3,476 CU | [tx](https://explorer.solana.com/tx/2c8moZy6DnUTTKHbmVA6nT1Anf28uAsqs8qERzNBZaXg2i56pynwZy5d3XY8P8PTDRyAkhkW8EP6NsmCrbZsiZPA?cluster=devnet) |
 
 ### Squads v4 as the owner
 
@@ -260,6 +308,7 @@ pnpm --filter @candado/app dev                   # web app on :5173, devnet
 pnpm -r build && ./demo/beacon/build.sh          # CLI + beacon v1/v2 programs
 FUNDER=~/.config/solana/<devnet-keypair>.json bash scripts/integration-devnet.sh
 KEYPAIR=~/.config/solana/<devnet-keypair>.json node scripts/squads/squads-owner-e2e.ts   # Squads v4 owner, ~0.14 SOL
+KEYPAIR=~/.config/solana/<devnet-keypair>.json node scripts/squads/all-actions-devnet.ts  # every action once, ~0.01 SOL net
 # Live web app in headless Chrome (Playwright is not a repo dependency; point PLAYWRIGHT_DIR at an install):
 KEYPAIR=~/.config/solana/<devnet-keypair>.json PLAYWRIGHT_DIR=<dir with node_modules/playwright> node scripts/browser/live-e2e.mjs
 ```
@@ -281,7 +330,7 @@ Never commit a filled `.env`; key files are gitignored.
 | `transfer_token`, `set_mint_authority`, `set_program_authority` | Exercised on devnet ([all-actions run](docs/evidence/all-actions-devnet.json), [`scripts/squads/all-actions-devnet.ts`](scripts/squads/all-actions-devnet.ts)) |
 | Scanner + mainnet scan API | Live (read-only) |
 | SDK | Published: `@candado/sdk` 0.1.1 (compute limits from devnet measurements, receipt read-back) |
-| Web app | Live at [candado-two.vercel.app](https://candado-two.vercel.app) (devnet). On 8 Dec 2026 the whole flow passed in headless Chrome against the live site with a throwaway devnet wallet ([`scripts/browser/live-e2e.mjs`](scripts/browser/live-e2e.mjs)): vault, test mint and demo beacon locked; "Try without Falcon" refused onchain for mint ([tx](https://explorer.solana.com/tx/3CsyggbXEJTPrGcHkh65HHAybCF49xtCaCs49RUH2FsHkkGp4AFZWKzyJnqQEZ2MZpBp3bj2bm73G6x9ZbFrzrz2?cluster=devnet)) and upgrade ([tx](https://explorer.solana.com/tx/4dzYpQVyVd4VYS7qM11hPQnEcqXxaG94jLZfqLK45yLq8HTWeSEPaUZkSd4cjCeYTrHthKFfWpw92hwG8zPru1L5?cluster=devnet)); mint, beacon upgrade v1 → v2 ([tx](https://explorer.solana.com/tx/5fdfq1L6mfEsrCgsBp5qf12q5uJVrH2wVJthz59gP1zi4x8pzxRBxCiLGjpWgptNMRAwffLV6C6gWMTywkJzG32z?cluster=devnet)) and treasury transfer with both keys; recovery countdown, cancel and complete |
+| Web app | Live at [candado-two.vercel.app](https://candado-two.vercel.app) (devnet). The whole Lock → Use (mint, upgrade, transfer) → Recover flow passed in a browser against the live site on 8 Dec 2026 ([steps and txs](#live-web-app-8-dec-2026)) |
 | Squads v4 vault as the vault owner | Tested end to end on devnet: create, activate, register, upgrade, recovery cancel; threshold and Falcon refusals ([Squads](#squads-v4-as-the-owner)) |
 | Real users or real money | None |
 
@@ -298,10 +347,10 @@ Never commit a filled `.env`; key files are gitignored.
 
 ## Costs, business model, traction, next
 
-- **Costs (devnet, 7 Dec 2026):**
+- **Costs (devnet, 7–8 Dec 2026):**
   - 5,000 lamports fee per transaction signature, paid by the sender.
   - Vault rent: 0.00349685 SOL (1,230-byte account), paid by the owner.
-  - One full integration run: about 0.05 SOL net.
+  - One full integration run: about 0.05 SOL net. All-actions run: about 0.011 SOL net. Live browser run: about 0.043 SOL net. Squads owner run: about 0.14 SOL (multisig, proposal and transaction-buffer rent).
   - Upgrading the program to the 464,200-byte hardened build cost about 0.015 SOL.
 - **Who pays us:** nobody; no revenue mechanism is built.
 - **Traction:** none outside the team.
@@ -322,7 +371,7 @@ Never commit a filled `.env`; key files are gitignored.
 | [`api/`](api) | Read-only mainnet scan endpoint (Vercel function) |
 | [`app/`](app) | Web app (Vite, React, Solana wallet adapter): Scan, Lock, Use, Recover, vault page |
 | [`demo/beacon`](demo/beacon) | Demo program: logs `beacon v1` or `beacon v2` |
-| [`scripts/`](scripts) | Devnet integration script, buffer helper, [Squads v4 owner e2e](scripts/squads), [live web app e2e](scripts/browser) |
+| [`scripts/`](scripts) | Devnet integration script, buffer helper, [Squads v4 owner and all-actions e2e](scripts/squads), [live web app e2e](scripts/browser) |
 | [`docs/`](docs) | Threat model, message format and vectors, scanner, screenshots |
 | [`design/`](design) | Design system used by the app |
 
@@ -330,7 +379,7 @@ Never commit a filled `.env`; key files are gitignored.
 
 - **Team:** solo project by Onyewuchi Emmanuel ([@EmekaManuel](https://github.com/EmekaManuel)).
 - **When it was built:**
-  - The first commit is `d190090` on **7 Dec 2026**. All commits up to `faaf41e` are dated 7 Dec 2026.
+  - The first commit is `d190090` on **7 Dec 2026**. All commits up to `faaf41e` are dated 7 Dec 2026; later commits are dated 7–8 Dec 2026.
   - TODO(official hackathon start date). If 7 Dec falls before it, the work up to `faaf41e` is pre-existing: judge only what was added after it, shown in TODO(compare link, e.g. https://github.com/EmekaManuel/candado/compare/faaf41e...main).
   - No code from earlier projects is reused.
 - **Open-source components:**
@@ -338,6 +387,7 @@ Never commit a filled `.env`; key files are gitignored.
   - [`falcon512-js`](https://www.npmjs.com/package/falcon512-js), the Falcon reference implementation compiled to WebAssembly: signing in the SDK and browser.
   - PQClean through [`pqcrypto-falcon`](https://crates.io/crates/pqcrypto-falcon): Rust test signer.
   - Anchor, `@solana/web3.js`, `@noble/hashes`, `@noble/ciphers`, LiteSVM, Vite, React and Solana Wallet Adapter.
+  - Test tooling only: the Squads SDK [`@sqds/multisig`](https://www.npmjs.com/package/@sqds/multisig) (Squads v4 owner e2e) and Playwright (live browser e2e; not a repo dependency).
 
   Full credits are in [CREDITS.md](CREDITS.md).
 - **AI use:** the code was written with Claude Code (Anthropic) under the author's direction, prompt by prompt from [`build-prompts.md`](build-prompts.md) against the spec in [`CLAUDE.md`](CLAUDE.md). Tests and devnet runs checked each step; numbers in this README come from those runs.
