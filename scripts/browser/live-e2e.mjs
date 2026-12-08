@@ -1,9 +1,10 @@
 // Drives the live web app (default https://candado-two.vercel.app, override with APP=) in headless Chrome:
 // connect -> Falcon key -> create + activate vault -> test mint -> lock -> "Try without Falcon" (checked onchain:
-// Custom 6000) -> mint with both keys -> Falcon-only recovery -> countdown -> owner cancels -> restart -> wait out
-// the 60 s demo delay -> complete.
+// Custom 6000) -> mint with both keys -> demo beacon -> lock -> "Try without Falcon" -> upgrade v1 -> v2 (ping log)
+// -> fund the treasury -> transfer with both keys -> Falcon-only recovery -> countdown -> owner cancels -> restart
+// -> wait out the 60 s demo delay -> complete.
 // The wallet is a throwaway devnet Wallet Standard wallet: its key is generated here, lives only in this process,
-// signs in Node (page.exposeFunction), is funded with 0.25 devnet SOL from KEYPAIR and swept back at the end.
+// signs in Node (page.exposeFunction), is funded with 0.6 devnet SOL from KEYPAIR and swept back at the end.
 // Devnet only: funding uses `solana transfer -u devnet` and the app itself only sends to devnet.
 import { createRequire } from "node:module";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -23,7 +24,7 @@ const pub = kp.publicKey.toBase58();
 const edKey = createPrivateKey({ key: Buffer.concat([Buffer.from("302e020100300506032b657004220420", "hex"), Buffer.from(kp.secretKey.subarray(0, 32))]), format: "der", type: "pkcs8" });
 console.log("burner", pub);
 const FUNDER = process.env.KEYPAIR ?? `${process.env.HOME}/.config/solana/candado-devnet.json`;
-execFileSync("solana", ["transfer", pub, "0.25", "--allow-unfunded-recipient", "-k", FUNDER, "-u", "devnet"], { stdio: "inherit" });
+execFileSync("solana", ["transfer", pub, "0.6", "--allow-unfunded-recipient", "-k", FUNDER, "-u", "devnet"], { stdio: "inherit" });
 
 const conn = new web3.Connection("https://api.devnet.solana.com", "confirmed");
 const funderPk = new web3.PublicKey(execFileSync("solana", ["address", "-k", FUNDER], { encoding: "utf8" }).trim());
@@ -128,25 +129,62 @@ await step("choose mint mode", async () => {
   await group.getByRole("button", { name: /Mint/i }).click();
   await page.getByLabel(/Amount \(base units\)/).fill("1000");
 });
-await step("try without falcon", async () => {
+/** "Try without Falcon", then confirm the receipt link is an onchain failure with Candado error 6000. */
+async function rejectOnchain(tag) {
   await btn("Try without Falcon").click();
   await btn("Send invalid signature").click();
-  await seen(/Rejected onchain · BadFalconSignature/, 120_000);
-  const body = await page.locator("body").innerText(); console.log("\n  shows:", (body.match(/.{0,80}BadFalconSignature.{0,80}/) ?? ["(no BadFalconSignature text)"])[0]);
+  await seen(/Rejected onchain · BadFalconSignature/, 180_000);
   const href = await page.evaluate(() => [...document.querySelectorAll('a[href*="explorer.solana.com/tx/"]')]
     .find((a) => a.offsetParent !== null && /Rejected onchain/.test(a.closest("div")?.parentElement?.innerText ?? ""))?.href ?? null);
   const sig = href?.match(/tx\/(\w+)/)?.[1];
   let t = null;
   for (let i = 0; sig && !t && i < 15; i++) { t = await conn.getTransaction(sig, { commitment: "confirmed", maxSupportedTransactionVersion: 0 }); if (!t) await page.waitForTimeout(2000); }
-  if (!t || JSON.stringify(t.meta?.err) !== JSON.stringify({ InstructionError: [2, { Custom: 6000 }] })) throw new Error(`receipt ${href} is not an onchain BadFalconSignature (6000) failure: ${JSON.stringify(t?.meta?.err)}`);
-  console.log("\n  rejection explorer link:", href);
-  writeFileSync(`${OUT}reject.txt`, href ?? "");
-});
+  const err = t?.meta?.err;
+  if (!err?.InstructionError || JSON.stringify(err.InstructionError[1]) !== JSON.stringify({ Custom: 6000 })) throw new Error(`receipt ${href} is not an onchain BadFalconSignature (6000) failure: ${JSON.stringify(err)}`);
+  console.log(`\n  ${tag} rejection onchain: ${href}`);
+  writeFileSync(`${OUT}reject-${tag}.txt`, href ?? "");
+}
+await step("try without falcon (mint)", () => rejectOnchain("mint"));
 await step("mint with falcon", async () => {
   await page.waitForTimeout(2000);
-  const go = page.getByRole("button", { name: /^Mint/ }).last();
-  await go.click();
+  await btn("Mint with both keys").click();
   await seen(/Ed25519 ✓ \+ Falcon-512 ✓ verified onchain/, 120_000);
+});
+
+
+const useMode = async (name) => { await page.getByRole("group", { name: "Vault action" }).getByRole("button", { name }).click(); await page.waitForTimeout(1500); };
+await step("deploy demo beacon", async () => {
+  await page.getByRole("link", { name: /^Lock/ }).first().click();
+  await btn("Deploy demo beacon").click();
+  await btn("Select beacon").waitFor({ timeout: 300_000 });
+  await btn("Lock this authority").waitFor({ timeout: 60_000 });
+});
+await step("lock beacon upgrade authority", async () => {
+  await btn("Lock this authority").click();
+  await btn("Lock this authority").waitFor({ state: "hidden", timeout: 120_000 });
+  await seen(/Authority moved and registered/, 60_000);
+});
+await step("open use (beacon)", async () => { await page.getByRole("link", { name: /^Use/ }).first().click(); await useMode(/Upgrade program/); await seen(/beacon v1/, 60_000); });
+await step("try without falcon (upgrade)", () => rejectOnchain("upgrade"));
+await step("upgrade beacon v1 -> v2", async () => {
+  await btn("Upgrade with both keys").click();
+  await seen(/Ed25519 ✓ \+ Falcon-512 ✓ verified onchain/, 300_000);
+  await seen(/After\s*beacon v2/, 60_000);
+  console.log("\n  ping log after upgrade: beacon v2");
+});
+await step("fund treasury and transfer", async () => {
+  const PROGRAM = new web3.PublicKey("Ha9NHiH8RjLiUgJUDKvcUcgnAwHC1sbFMY2UpJ6qQMVd");
+  const id = Buffer.alloc(8); id.writeBigUInt64LE(1n);
+  const [vault] = web3.PublicKey.findProgramAddressSync([Buffer.from("vault"), kp.publicKey.toBuffer(), id], PROGRAM);
+  const [treasury] = web3.PublicKey.findProgramAddressSync([Buffer.from("signer"), vault.toBuffer()], PROGRAM);
+  const fund = new web3.Transaction().add(web3.SystemProgram.transfer({ fromPubkey: kp.publicKey, toPubkey: treasury, lamports: 10_000_000 }));
+  await web3.sendAndConfirmTransaction(conn, fund, [kp]);
+  await useMode(/Transfer/);
+  await seen(/Treasury balance · 0\.01 devnet SOL/, 60_000);
+  await page.getByLabel(/Recipient address/).fill(funderPk.toBase58());
+  await page.getByLabel(/Amount \(SOL\)/).fill("0.002");
+  await btn("Transfer with both keys").click();
+  await seen(/Ed25519 ✓ \+ Falcon-512 ✓ verified onchain/, 180_000);
 });
 
 await step("open recover", async () => { await page.getByRole("link", { name: /^Recover/ }).first().click(); await page.waitForTimeout(1500); });

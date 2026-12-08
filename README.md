@@ -158,14 +158,14 @@ The trade-offs are in the [threat model](docs/THREAT_MODEL.md#what-each-actor-ca
 
 | Requirement (brief's words) | Evidence | Code |
 |---|---|---|
-| "SDKs, libraries and examples for using post-quantum cryptography on Solana" | [`@candado/sdk`](https://www.npmjs.com/package/@candado/sdk) 0.1.0 on npm; a clean install signs 666-byte Falcon signatures that verify; byte-exact message spec with Rust/TS vectors | [`sdk/`](sdk), [`docs/MESSAGE_FORMAT.md`](docs/MESSAGE_FORMAT.md) |
+| "SDKs, libraries and examples for using post-quantum cryptography on Solana" | [`@candado/sdk`](https://www.npmjs.com/package/@candado/sdk) 0.1.1 on npm; a clean install signs 666-byte Falcon signatures that verify; byte-exact message spec with Rust/TS vectors | [`sdk/`](sdk), [`docs/MESSAGE_FORMAT.md`](docs/MESSAGE_FORMAT.md) |
 
 ### Judging criteria
 
 | Criterion | Evidence |
 |---|---|
 | Real problem | Single-key and all-Ed25519 authorities in [recorded mainnet fixtures](sdk/test/scan.test.ts) |
-| Working end-to-end demo | [`scripts/integration-devnet.sh`](scripts/integration-devnet.sh) passed from a fresh wallet on 7 Dec 2026; every step is in [Proof](#proof). The live web app's Lock → Use → Recover flow passed in headless Chrome ([`scripts/browser/live-e2e.mjs`](scripts/browser/live-e2e.mjs)); a Squads v4 owner passed end to end ([`scripts/squads`](scripts/squads)) |
+| Working end-to-end demo | [`scripts/integration-devnet.sh`](scripts/integration-devnet.sh) passed from a fresh wallet on 7 Dec 2026; every step is in [Proof](#proof). The live web app's Lock → Use (mint, upgrade, transfer) → Recover flow passed in headless Chrome ([`scripts/browser/live-e2e.mjs`](scripts/browser/live-e2e.mjs)); a Squads v4 owner passed end to end ([`scripts/squads`](scripts/squads)) |
 | Sound cryptography | Falcon is not hand-rolled: verify with Blueshift `solana_falcon512`, sign with the Falcon reference code (WASM) cross-checked against PQClean. Domain-separated, nonce-bound messages. The verifier rejects all 40,035 one-byte changes to a signed message (`verifier_rejects_every_single_byte_change_to_a_signed_message`) |
 | Quality of execution | 69 LiteSVM + 9 host + 1 fixture tests in Rust, 44 SDK + 6 API tests; [threat model](docs/THREAT_MODEL.md) with findings and fixes |
 
@@ -277,11 +277,11 @@ Never commit a filled `.env`; key files are gitignored.
 |---|---|
 | Candado program | Live on devnet (hardened build, 7 Dec 2026). Not on mainnet. Unaudited |
 | Devnet flow (lock, upgrade, mint, transfer, recovery) | Exercised end to end on devnet with test SOL |
-| Owner and Falcon key rotation | Built; tested in LiteSVM only |
-| `transfer_token`, `set_mint_authority` | Built; tested in LiteSVM only |
+| Owner and Falcon key rotation | Exercised on devnet ([all-actions run](docs/evidence/all-actions-devnet.json)) |
+| `transfer_token`, `set_mint_authority`, `set_program_authority` | Exercised on devnet ([all-actions run](docs/evidence/all-actions-devnet.json), [`scripts/squads/all-actions-devnet.ts`](scripts/squads/all-actions-devnet.ts)) |
 | Scanner + mainnet scan API | Live (read-only) |
-| SDK | Published: `@candado/sdk` 0.1.0 |
-| Web app | Live at [candado-two.vercel.app](https://candado-two.vercel.app) (devnet). Lock → Use (incl. "Try without Falcon") → Recover (countdown, cancel, complete) passed in headless Chrome against the live site on 7 Dec 2026 with a throwaway devnet wallet ([`scripts/browser/live-e2e.mjs`](scripts/browser/live-e2e.mjs)) |
+| SDK | Published: `@candado/sdk` 0.1.1 (compute limits from devnet measurements, receipt read-back) |
+| Web app | Live at [candado-two.vercel.app](https://candado-two.vercel.app) (devnet). On 8 Dec 2026 the whole flow passed in headless Chrome against the live site with a throwaway devnet wallet ([`scripts/browser/live-e2e.mjs`](scripts/browser/live-e2e.mjs)): vault, test mint and demo beacon locked; "Try without Falcon" refused onchain for mint ([tx](https://explorer.solana.com/tx/3CsyggbXEJTPrGcHkh65HHAybCF49xtCaCs49RUH2FsHkkGp4AFZWKzyJnqQEZ2MZpBp3bj2bm73G6x9ZbFrzrz2?cluster=devnet)) and upgrade ([tx](https://explorer.solana.com/tx/4dzYpQVyVd4VYS7qM11hPQnEcqXxaG94jLZfqLK45yLq8HTWeSEPaUZkSd4cjCeYTrHthKFfWpw92hwG8zPru1L5?cluster=devnet)); mint, beacon upgrade v1 → v2 ([tx](https://explorer.solana.com/tx/5fdfq1L6mfEsrCgsBp5qf12q5uJVrH2wVJthz59gP1zi4x8pzxRBxCiLGjpWgptNMRAwffLV6C6gWMTywkJzG32z?cluster=devnet)) and treasury transfer with both keys; recovery countdown, cancel and complete |
 | Squads v4 vault as the vault owner | Tested end to end on devnet: create, activate, register, upgrade, recovery cancel; threshold and Falcon refusals ([Squads](#squads-v4-as-the-owner)) |
 | Real users or real money | None |
 
@@ -291,7 +291,7 @@ Never commit a filled `.env`; key files are gitignored.
 - **Recovery during a real Ed25519 break is not guaranteed.** Whoever can forge the owner's signature can also cancel recoveries until Solana stops accepting broken Ed25519 signatures. See the [threat model](docs/THREAT_MODEL.md#recovery-trade-off).
 - **A stolen Falcon key can start recoveries** (the owner must watch and cancel), and repeated restarts are a nuisance attack. The fix is to rotate the Falcon key.
 - **Key custody is basic.** The Falcon key lives in an encrypted file (CLI) or in browser memory for the session (app). Production needs a hardware or multi-party signer.
-- **Cost:** each Falcon-checked action uses about 186–211k CU on devnet (231k through Squads). The SDK still requests 415–460k CU limits, sized for the earlier build. The upgrade transaction has 66 bytes of headroom in the 1,232-byte legacy limit.
+- **Cost:** each Falcon-checked action uses about 183–220k CU on devnet (231k through Squads). The SDK requests 245–290k CU limits (measured max + 30%). The upgrade transaction has 66 bytes of headroom in the 1,232-byte legacy limit.
 - **Scanner coverage:** it decodes Ed25519 keys, Candado vaults and Squads v4. Squads v3, SPL Governance and other programs show as `Unknown`. PDA identification reads recent transactions and is slow on public RPCs.
 - **Not integrated with Solana's native recovery-key program** (not live yet). Candado is a separate, complementary layer.
 - **No outside users.** Every transaction in this README came from our own devnet wallets.
@@ -308,10 +308,9 @@ Never commit a filled `.env`; key files are gitignored.
 - **Feedback:** none received yet. Outreach kit and feedback template: [docs/OUTREACH.md](docs/OUTREACH.md).
 - **Next:**
   1. Get one outside team to scan and lock a devnet authority, and publish their feedback.
-  2. Tighten the SDK's compute limits to the new measurements.
-  3. Decode Squads v3 and SPL Governance in the scanner.
-  4. Get an audit, and support a hardware or multi-party Falcon signer.
-  5. Design the bridge to Solana's native recovery keys.
+  2. Decode Squads v3 and SPL Governance in the scanner.
+  3. Get an audit, and support a hardware or multi-party Falcon signer.
+  4. Design the bridge to Solana's native recovery keys.
 
 ## Layout
 

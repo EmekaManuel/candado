@@ -1,6 +1,6 @@
 {
   "name": "@candado/sdk",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Candado: Ed25519 + Falcon-512 vaults for Solana authorities (devnet, unaudited)",
   "license": "MIT",
   "keywords": [

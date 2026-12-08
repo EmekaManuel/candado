@@ -1,0 +1,110 @@
+{
+  "when": "2026-12-08T12:09:47.103Z",
+  "vault": "BjxYGmeTZS59duCJruLQmVQrXDp1e5edhQWuFMoUbnvX",
+  "mint": "6n4XPkcJnJD2Ty8vLo9BCHXtq24ASM9c5Qg9xSinWWnr",
+  "beacon": "FWqCzPoirLrpSWP6SVxwQVbcder6qebypnVtBHQTcziV",
+  "results": [
+    {
+      "action": "create_vault",
+      "cu": 60712,
+      "size": 1195,
+      "tx": "4xiowBovetYMpcwyrVQPE8kNuffBXEFe3uxL7pikdFFjUhh43ThZH3GiZCnGzCZPbRktDGxFq3BHs35WzDcUKDx9"
+    },
+    {
+      "action": "activate_vault",
+      "cu": 183318,
+      "size": 934,
+      "tx": "4Kb1kew4AUaDzmzSJ33Z9eC8WpTRDRNasPWjcm7dAJu4xkAdtDJ8J4boMtvsNDJHuNWRsnsWFSJv7Y47aNnfpB5Z"
+    },
+    {
+      "action": "register (mint authority)",
+      "cu": 10994,
+      "size": 457,
+      "tx": "2XY7LMDY3tdhMyhfBMacBHNejZ8HSiTuaU1pkMgUhZERyELem4nrfUhUCD7VzYgku2ZXsnUQDpY66spBLqxWJUbv"
+    },
+    {
+      "action": "register (freeze)",
+      "cu": 10992,
+      "size": 457,
+      "tx": "SeGYjFYdu7byMSJhR8jVUs5eWwMWBBQYbizcvFANXJZZBXrNhWwegnF8Spajb7yD9Z221oaDVBCernxcMv6oPNH"
+    },
+    {
+      "action": "mint_to",
+      "cu": 200464,
+      "size": 1074,
+      "tx": "MPVyUz35U5sfnSbdvHqpdATMwwr4KDXR4pF47kNnGD8Nbac3X7fmyLfSzyX65o9Ugkzp8sQ7uGsVjoFkpswopZN"
+    },
+    {
+      "action": "transfer_token",
+      "cu": 190501,
+      "size": 1107,
+      "tx": "2ki36eVdhgrr6GLYVLEMztMEv9Tp16WXeSZNYPCxUFhCrbBjpLYHGaocAWz3xsZMj9UKzKFu7dKbSBQpekd4uVJh"
+    },
+    {
+      "action": "set_mint_authority (freeze)",
+      "cu": 199328,
+      "size": 1067,
+      "tx": "5bXwEy4NDe8QjhzPmQzcWAaj9ySdev2pjPkKKiJd6EGpqchv413gM8JwuDKn4wAUcbhjGbXP6bkD518SVfgceWvK"
+    },
+    {
+      "action": "set_mint_authority (mint)",
+      "cu": 189282,
+      "size": 1067,
+      "tx": "5ER8EtC9nW6szMfY1v3pMuwdbeqjd6ypUUaj1ZrxxeavzB6cH9hZcXiUHfKTWV31mDgjr6itsDJmZVjzZkpXqJhJ"
+    },
+    {
+      "action": "lock + register program",
+      "cu": 16253,
+      "size": 459,
+      "tx": "33XHCpENpeMaLaKMehbXbtL1v6PWufmAafr8yq6oKbpo7F5Y1aMeh6Fes93yXc8Ni4wZfKCvW567x4JajA1QACsP"
+    },
+    {
+      "action": "set_program_authority",
+      "cu": 207415,
+      "size": 1068,
+      "tx": "3dQDe7x3i6JAwB6DpdZjPhzFyQFNtXD9mVW4Wzd7qEv6Cg8rPNEgBKxsjMqwnmAzESnUHiz7BGHLJ3JMwCpnLLZw"
+    },
+    {
+      "action": "transfer_sol",
+      "cu": 197978,
+      "size": 1009,
+      "tx": "4vZH7JhGp6T59Q7LwR59gzSQEv5f5vsx8VPKZAHbknsDbpMZMsnNpBzQG2SUKyvV3j9V3E24o3MuHkoVXFWHh3bi"
+    },
+    {
+      "action": "init_recovery",
+      "cu": 195383,
+      "size": 966,
+      "tx": "4wo6f5ZTLo21Wg3eZa4McA7FXUatAJWLEcnRDQcGc8rVLYmbjqufU5wMyxCVHLNsFBQwFw9xxQUJo5GjesSVLNb9"
+    },
+    {
+      "action": "cancel_recovery",
+      "cu": 3456,
+      "size": 251,
+      "tx": "4D5WBpUT9APiVJdi1VVxt3SNbJuNGMzCMs1LZ1ZF8CL2BjnX4DPpm8WKuvBs4cS5CzmZgc1bsmENY4ai83S8A6bZ"
+    },
+    {
+      "action": "stage_falcon_key",
+      "cu": 60131,
+      "size": 1179,
+      "tx": "Dt3JYd2J8kM8sN6nwJzpYNNifR9vSN2DeqbTH6gbVC4TYeCaiXgUC9vyZGwNT5ZU7ZuAu4uNGydVo6MdiLAUffp"
+    },
+    {
+      "action": "rotate_falcon_key",
+      "cu": 186359,
+      "size": 967,
+      "tx": "2w1t8CM9XFAeANaAUBjmRedZUcVo8wUf2pBp7GSBFXBG9N5RNcSE71XSKtCZtZmaCAytem1hdKvNwDbGuKvLuMhs"
+    },
+    {
+      "action": "activate_rotated_key",
+      "cu": 186969,
+      "size": 967,
+      "tx": "RyUCT9KNtCuECXv9anKq5bB8nE2UjKuP1j5kNKCEB2CJ8JsBjpLSKTvKGxeSLTBbsH9V8xjX4KTbwEVsTUnJWmk"
+    },
+    {
+      "action": "rotate_owner (new Falcon key)",
+      "cu": 185521,
+      "size": 966,
+      "tx": "5r5q3WSV5gL43ZC7ZLjLVLj1XggoXYETEjaiT2Uh8my8DxUcRdpAehCgZyksQQLpjPbpE7YZ77F6Ad1RWYopA6us"
+    }
+  ]
+}

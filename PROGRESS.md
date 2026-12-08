@@ -25,6 +25,10 @@ Cut order if behind: Token-2022 extension scanning, treasury transfers, owner ro
 Never cut: onchain Falcon verify, "try without Falcon" rejection, recovery with delay, threat model, tests.
 
 ## Done
+- 2026-12-08 completion pass:
+  - Browser harness extended and run against the redeployed site: + demo beacon deploy/lock, "Try without Falcon" on the upgrade (onchain Custom 6000, `4dzYpQVy…`), beacon upgrade v1 → v2 in the browser (215,984 CU, ping log `beacon v2`), treasury funded and transfer with both keys (197,938 CU). All steps passed; burner swept back.
+  - `scripts/squads/all-actions-devnet.ts`: every action once on devnet, incl. transfer_token, set_mint_authority (mint, freeze), set_program_authority, stage/rotate/activate Falcon key, rotate_owner. Passed twice (old and new limits). Evidence: `docs/evidence/all-actions-devnet.json`. Hardened after a public-RPC 429 crashed a run before its sweep (funds recovered): pauses between steps and a crash handler that sweeps first.
+  - SDK `COMPUTE_UNITS` set to devnet max + 30% (245–290k; was 415–460k); integration script and all-actions run passed with them. SDK 0.1.1.
 - Post-Prompt 8 verification (2026-12-07):
   - **CU gap explained and fixed.** The workspace release profile's `overflow-checks = true` also applied to `solana_falcon512`. A per-package override builds only the verifier without overflow checks; Candado keeps them. LiteSVM `activate_vault` went 328k → 184k CU. New test `sbf_verifier_rejects_corrupted_signatures_and_messages` (384 corrupted signatures, 64 messages with other expiry slots). Deployed to devnet: tx `5dTJzcP9…f3dG`, 456,272 B, sha256 `1fdb7e65…806265`, `solana program dump` identical.
   - `scripts/integration-devnet.sh` passed again on the new build (vault `FAqS5ip3…cvfm`, beacon `4YVt8t8x…yf6j`, mint `FT6pHg7r…xNF`). See Measured numbers (post-Prompt 8).
@@ -75,8 +79,6 @@ Never cut: onchain Falcon verify, "try without Falcon" rejection, recovery with 
 - Prompt 0 scaffold (repo layout, .gitignore, .env.example files, LICENSE, CREDITS.md).
 
 ## Next
-- Rerun `scripts/browser/live-e2e.mjs` against the redeployed app, and extend it to the treasury transfer and beacon upgrade (still unverified live in the browser).
-- Tighten SDK `COMPUTE_UNITS` to the new measurements (currently 415–460k, sized for the ~330k build) after a devnet run that exercises every action.
 - One outside team: scan/lock feedback (kit in `docs/OUTREACH.md`).
 - Prompt 9: README, launch post, and demo video. Wait for user confirmation before starting.
 
@@ -94,7 +96,15 @@ Never cut: onchain Falcon verify, "try without Falcon" rejection, recovery with 
 | Squads execute → activate_vault | 204,460 | 512 B |
 | Squads execute → upgrade_program (Squads → Candado → loader) | 231,057 | 743 B |
 | Squads buffer create (1,030 B upgrade message) | 17,782 | 1,215 B |
-| Browser mint_to (live app) | 213,562 | n/a |
+| Browser mint_to (live app, incl. ATA create) | 213,562 / 219,792 | n/a |
+| Browser upgrade_program (live app) | 215,984 | n/a |
+| Browser transfer_sol (live app) | 197,938 | n/a |
+| transfer_token | 190,501–201,202 | 1,107 B |
+| set_mint_authority | 189,282–199,534 | 1,067 B |
+| set_program_authority | 194,586–207,703 | 1,068 B |
+| stage_falcon_key | 60,131–66,131 | 1,179 B |
+| rotate_falcon_key / activate_rotated_key | 186,359–186,846 / 186,969–196,614 | 967 B |
+| rotate_owner | 185,085–185,521 | 966 B |
 
 LiteSVM: activate_vault 183,940 CU (was ~328k), create_vault 57,713. Rust tests: 46 + 12 + 11 LiteSVM, 9 host, 1 fixture. SDK 44 tests, API 6.
 

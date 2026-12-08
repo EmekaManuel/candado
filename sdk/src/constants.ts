@@ -41,27 +41,27 @@ export enum AuthorityKind {
 }
 
 /**
- * Compute-unit limit per instruction: max measured (litesvm + devnet, PROGRESS.md) + 30%, rounded up
- * to 5k. `null` = send WITHOUT a compute-budget instruction: those txs carry an 897-byte Falcon key
- * and only fit the 1,232-byte legacy limit without it (they need ~100k CU, under the 200k default).
+ * Compute-unit limit per instruction: max measured on devnet (PROGRESS.md, 2026-12-08: CLI, app and
+ * all-actions runs; mint_to includes the app's idempotent ATA create) + 30%, rounded up to 5k.
+ * `null` = send WITHOUT a compute-budget instruction: those txs carry an 897-byte Falcon key and only fit the 1,232-byte legacy limit without it (they need ~100k CU, under the 200k default).
  */
 export const COMPUTE_UNITS: Record<string, number | null> = {
   create_vault: null,
   stage_falcon_key: null,
-  activate_vault: 430_000,
+  activate_vault: 255_000,
   register_authority: 25_000,
-  upgrade_program: 460_000,
-  set_program_authority: 445_000,
-  mint_to: 450_000,
-  set_mint_authority: 445_000,
-  transfer_sol: 445_000,
-  transfer_token: 450_000,
-  init_recovery: 430_000,
+  upgrade_program: 285_000,
+  set_program_authority: 270_000,
+  mint_to: 290_000,
+  set_mint_authority: 260_000,
+  transfer_sol: 260_000,
+  transfer_token: 265_000,
+  init_recovery: 255_000,
   cancel_recovery: 5_000,
   complete_recovery: 5_000,
-  rotate_owner: 415_000,
-  rotate_falcon_key: 430_000,
-  activate_rotated_key: 430_000,
+  rotate_owner: 245_000,
+  rotate_falcon_key: 245_000,
+  activate_rotated_key: 260_000,
 };
 
 /** Anchor error names in declaration order (code = 6000 + index). Append-only in the program. */
